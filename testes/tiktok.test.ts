@@ -1,0 +1,10 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import { explicar, lerJson, perguntarTikTok } from "../lib/fontes/tiktok"
+const f = { min: "20260101", max: "20261227", curto: "20260928", pais: "BR", estado: "ACTIVE" as const, termo: "coffee" }
+const falso = (...rs: [number, any][]) => { const vistos: any[] = []; return { vistos, buscar: (async (_: any, o: any) => { vistos.push(JSON.parse(o.body)); const [s, j] = rs[vistos.length - 1]; if (!s) throw new Error("rede"); return new Response(typeof j === "string" ? j : JSON.stringify(j), { status: s }) }) as any } }
+const erro = (code: string, message = "") => ({ error: { code, message, log_id: "L1" } }), bom = { data: { ads: [], has_more: false }, error: { code: "ok" } }
+test("o pedido segue a documentação", async () => { const x = falso([200, bom]); const r = await perguntarTikTok("t", f, x.buscar); assert.ok(r.data); assert.deepEqual(x.vistos[0].filters, { ad_published_date_range: { min: "20260101", max: "20261227" }, country_code_list: ["BR"], ad_status: "ACTIVE" }); assert.equal(x.vistos[0].max_count, 10) })
+test("pedido recusado: tenta um mais leve", async () => { for (const p of [[400, erro("invalid_params")], [500, erro("internal_error")], [0, null], [502, "<html>"]] as [number, any][]) { const x = falso(p, [200, bom]); const r = await perguntarTikTok("t", f, x.buscar); assert.equal(r.simples, true); assert.equal(x.vistos[1].filters.country_code, "BR"); assert.equal(x.vistos[1].filters.ad_published_date_range.min, "20260928") } })
+test("sem permissão: não insiste, diz o código e não mostra o acesso", async () => { const x = falso([401, erro("scope_not_authorized", "token SEGREDO sem scope")]); const r = await perguntarTikTok("SEGREDO", f, x.buscar); assert.equal(x.vistos.length, 1); const t = explicar(r.falha!); assert.match(t, /scope_not_authorized/); assert.match(t, /L1/); assert.doesNotMatch(t, /SEGREDO/) })
+test("números compridos não perdem algarismos", () => assert.equal(lerJson('{"business_id": 7234567890123456789}').business_id, "7234567890123456789"))

@@ -3,7 +3,8 @@ import { createHmac } from "node:crypto"
 import { guardarSegredo, segredo } from "../cofre"
 import { q } from "../db"
 import { Aviso } from "../aviso"
-import { TIKTOK, UE } from "../regioes"
+import { TIKTOK_OFICIAL, UE } from "../regioes"
+import { explicar, perguntarTikTok } from "./tiktok"
 import type { Novo } from "../ads"
 import type { Pedido } from "./mundial"
 
@@ -36,19 +37,21 @@ export async function metaOficial(p: Pedido) {
 let tk: { t: string; ate: number; de: string } | null = null
 async function tokenTikTok() {
   const k = await segredo("tiktok_key"), s = await segredo("tiktok_secret"); if (!k || !s) throw new Aviso("Falta ligar a conta do TikTok. Está em Ligações.", 412)
-  if (tk && tk.ate > Date.now() && tk.de === k) return tk.t
+  if (tk && tk.ate > Date.now() && tk.de === k + s) return tk.t
   const r = await fetch("https://open.tiktokapis.com/v2/oauth/token/", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_key: k, client_secret: s, grant_type: "client_credentials" }), signal: AbortSignal.timeout(20_000) }).catch(() => null), j: any = await r?.json().catch(() => null)
   if (!j?.access_token) throw new Aviso("O TikTok recusou as chaves. Confirme se o pedido de acesso já foi aprovado.", 502)
-  tk = { t: j.access_token, ate: Date.now() + ((j.expires_in ?? 7200) - 120) * 1000, de: k }; return tk.t
+  tk = { t: j.access_token, ate: Date.now() + ((j.expires_in ?? 7200) - 120) * 1000, de: k + s }; return tk.t
 }
 const ymd = (d: Date) => d.toISOString().slice(0, 10).replace(/-/g, ""), dmy = (s?: string) => (s && /^\d{8}$/.test(s) ? `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6)}` : null)
 export async function tiktokOficial(p: Pedido) {
-  if (p.pais && !TIKTOK.includes(p.pais)) return { ads: [], total: 0, seguinte: null }
-  const t = await tokenTikTok(), min = p.desde ? p.desde.replace(/-/g, "") : ymd(new Date(Date.now() - 360 * 86400_000))
-  const r = await fetch("https://open.tiktokapis.com/v2/research/adlib/ad/query/?fields=ad.id,ad.first_shown_date,ad.last_shown_date,ad.status,ad.videos,ad.image_urls,ad.reach,advertiser.business_id,advertiser.business_name", { method: "POST", headers: { Authorization: `Bearer ${t}`, "Content-Type": "application/json" }, signal: AbortSignal.timeout(30_000),
-    body: JSON.stringify({ filters: { ad_published_date_range: { min, max: ymd(new Date()) }, ...(p.pais ? { country_code_list: [p.pais] } : {}), ...(p.estado === "todos" ? {} : { ad_status: p.estado === "parados" ? "INACTIVE" : "ACTIVE" }), ...(p.formato === "video" ? { ad_type: "VIDEO" } : p.formato === "imagem" ? { ad_type: "IMAGES" } : {}) }, ...(p.q ? { search_term: p.q.replace(/"/g, "").slice(0, 50) } : {}), max_count: 10, ...(p.seguinte ? { search_id: p.seguinte } : {}) }) }).catch(() => null), j: any = await r?.json().catch(() => null)
-  if (!j || (j.error?.code && j.error.code !== "ok")) throw new Aviso("O TikTok recusou a pesquisa. Confirme a ligação em Ligações.", 502)
+  if (p.pais && !TIKTOK_OFICIAL.includes(p.pais)) return { ads: [], total: 0, seguinte: null }
+  const dia = (n: number) => ymd(new Date(Date.now() - n * 86400_000)), pedida = p.desde ? p.desde.replace(/-/g, "") : "", min = pedida > dia(360) ? pedida : dia(360)
+  const f = { min, max: dia(0), curto: dia(90), pais: p.pais || undefined, estado: p.estado === "todos" ? undefined : p.estado === "parados" ? "INACTIVE" as const : "ACTIVE" as const, tipo: p.formato === "video" ? "VIDEO" as const : p.formato === "imagem" ? "IMAGES" as const : undefined, termo: p.q ? p.q.replace(/"/g, "").slice(0, 50) : undefined, seguinte: p.seguinte || undefined }
+  let r = await perguntarTikTok(await tokenTikTok(), f)
+  if (r.falha?.codigo === "access_token_invalid") { tk = null; r = await perguntarTikTok(await tokenTikTok(), f) }
+  if (r.falha) { console.warn("tiktok", r.falha.codigo, r.falha.http, r.falha.registo); throw new Aviso(explicar(r.falha), 502) }
   const n = (x: any) => { const m = /([\d.]+)\s*([KM]?)/i.exec(String(x ?? "")); return m ? Math.round(Number(m[1]) * ({ K: 1e3, M: 1e6 } as any)[m[2].toUpperCase()] || Number(m[1])) : null }
-  const ads: Novo[] = (j.data?.ads ?? []).map((x: any, i: number) => { const a = x.ad ?? {}, d = x.advertiser ?? {}, v = a.videos?.[0]?.url, ativo = a.status === "active"; return { id: String(a.id), rede: "tiktok", anunciante_id: String(d.business_id ?? ""), anunciante: d.business_name ?? "", plataformas: ["tiktok"], paises: p.pais ? [p.pais] : [], inicio: dmy(a.first_shown_date), fim: ativo ? null : dmy(a.last_shown_date), ativo, alcance: n(a.reach?.unique_users_seen), formato: v ? "video" : "imagem", media: v ? [{ tipo: "video", url: v }] : (a.image_urls ?? []).map((url: string) => ({ tipo: "imagem", url })), origem: "oficial" } })
-  return { ads, total: null, seguinte: j.data?.has_more ? (j.data.search_id as string) : null }
+  let ads: Novo[] = (r.data?.ads ?? []).filter((x: any) => x?.ad?.id).map((x: any) => { const a = x.ad, d = x.advertiser ?? {}, v = a.videos?.[0]?.url, ativo = String(a.status).toLowerCase() === "active"; return { id: String(a.id), rede: "tiktok", anunciante_id: String(d.business_id ?? d.buisness_id ?? ""), anunciante: d.business_name ?? "", plataformas: ["tiktok"], paises: p.pais ? [p.pais] : [], inicio: dmy(a.first_shown_date), fim: ativo ? null : dmy(a.last_shown_date), ativo, alcance: n(a.reach?.unique_users_seen), formato: v ? "video" : "imagem", media: v ? [{ tipo: "video", url: v }] : (a.image_urls ?? []).map((url: string) => ({ tipo: "imagem", url })), origem: "oficial" } })
+  if (r.simples) ads = ads.filter((a) => (!f.estado || a.ativo === (f.estado === "ACTIVE")) && (!f.tipo || a.formato === (f.tipo === "VIDEO" ? "video" : "imagem")))
+  return { ads, total: null, seguinte: !r.simples && r.data?.has_more ? (r.data.search_id as string) : null }
 }

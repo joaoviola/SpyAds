@@ -5,7 +5,7 @@ import { ler, q } from "../db"
 import { Aviso } from "../aviso"
 import { dominioDe } from "../classificar"
 import { ALUGADAS, chaveOferta } from "../oferta"
-import { PADRAO, TIKTOK, UE, paisesDe } from "../regioes"
+import { PADRAO, TIKTOK, TIKTOK_OFICIAL, UE, paisesDe } from "../regioes"
 import { metaMundial, tiktokMundial, type Pedido } from "./mundial"
 import { metaOficial, tiktokOficial } from "./oficial"
 
@@ -38,8 +38,8 @@ export async function aoVivo(f: { q?: string; dominio?: string; rede?: string; r
   if (f.rede === "tiktok" || (!f.rede && (L.tiktok || (f.link && L.mundial)))) {
     // O TikTok não deixa procurar pela ligação: procura-se pelo nome do site.
     if (f.link) base.q = casa.split(".")[0].replace(/-/g, " ")
-    const ps = paises.filter((x) => TIKTOK.includes(x))
-    if (paises.length && !ps.length) { if (f.rede === "tiktok") avisos.push("O TikTok só publica os anúncios mostrados na Europa e na Turquia. Mudei a pesquisa para todos os países que ele mostra."); if (f.rede === "tiktok") tarefas.push(uma("tiktok", { ...base, pais: "" })) } else for (const pais of ps.length ? ps.slice(0, 1) : [""]) tarefas.push(uma("tiktok", { ...base, pais }))
+    const ps = paises.filter((x) => (L.tiktok ? TIKTOK_OFICIAL : TIKTOK).includes(x))
+    if (paises.length && !ps.length) { if (f.rede === "tiktok") avisos.push("O TikTok não publica os anúncios desse país. Mudei a pesquisa para todos os países que ele mostra."); if (f.rede === "tiktok") tarefas.push(uma("tiktok", { ...base, pais: "" })) } else for (const pais of ps.length ? ps.slice(0, 1) : [""]) tarefas.push(uma("tiktok", { ...base, pais }))
   }
   const rs = await Promise.allSettled(tarefas), bons = rs.filter((r) => r.status === "fulfilled").map((r: any) => r.value), maus = rs.filter((r) => r.status === "rejected").map((r: any) => r.reason)
   if (!bons.length && maus.length) throw maus[0]
