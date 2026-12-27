@@ -1,5 +1,6 @@
 import type { NextConfig } from "next"
 const c: NextConfig = {
+  experimental: { staleTimes: { dynamic: 30, static: 180 } },
   turbopack: { rules: { "*.css": { loaders: ["@tailwindcss/turbopack"] } } }, devIndicators: false, outputFileTracingIncludes: { "/api/modelos": ["./node_modules/@sparticuz/chromium/bin/**"], "/api/modelo-imagem": ["./node_modules/@sparticuz/chromium/bin/**"], "/api/extensao/modelo": ["./node_modules/@sparticuz/chromium/bin/**"] }, outputFileTracingExcludes: { "/*": ["node_modules/@electric-sql/**", ".dados/**", "testes/**", "extensao/**"] }, poweredByHeader: false, serverExternalPackages: ["puppeteer-core", "@sparticuz/chromium", "@electric-sql/pglite", "pg", "sharp"],
   redirects: async () => [{ source: "/pesquisa", destination: "/explorar", permanent: false }, { source: "/tendencias/tudo", destination: "/explorar", permanent: false }, { source: "/tendencias/:rede", destination: "/explorar?rede=:rede", permanent: false }],
   headers: async () => [{ source: "/(.*)", headers: [

@@ -39,4 +39,4 @@ export function Anuncio({ a, extra, lugar, n }: { a: Ad; extra?: string; lugar?:
     </div>
   </article>
 }
-export const Grelha = ({ ads, extra, lugares, desde }: { ads: Ad[]; extra?: (a: Ad) => string; lugares?: boolean; desde?: number }) => <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-4">{ads.map((a, i) => <Anuncio key={a.id} a={a} extra={extra?.(a)} lugar={lugares ? i + 1 : undefined} n={desde ? desde + i : undefined} />)}</div>
+export const Grelha = ({ ads, extra, lugares, desde }: { ads: Ad[]; extra?: (a: Ad) => string; lugares?: boolean; desde?: number }) => <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-4">{ads.map((a, i) => <Anuncio key={a.id} a={a} extra={extra?.(a)} lugar={lugares ? (desde ?? 1) + i : undefined} n={desde && !lugares ? desde + i : undefined} />)}</div>

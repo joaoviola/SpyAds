@@ -43,3 +43,12 @@ export function VerFunil({ id = "", nome = "Oferta", link = "", className }: { i
       <form className="flex flex-wrap gap-2 sm:flex-nowrap" onSubmit={(e) => { e.preventDefault(); const t = String(new FormData(e.currentTarget).get("url")).trim(); if (t) setUrl(/^https?:\/\//i.test(t) ? t : `https://${t}`) }}><input name="url" defaultValue={link} inputMode="url" autoCapitalize="none" spellCheck={false} required aria-label="Link da oferta" placeholder="https://a-oferta.com" className="h-11 min-w-0 flex-1 basis-56 rounded-lg border border-input bg-transparent px-3 text-base outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" /><button className="min-h-11 rounded-lg bg-primary px-5 font-semibold text-primary-foreground outline-none hover:opacity-90 focus-visible:ring-[3px] focus-visible:ring-ring/50">Seguir o link</button></form>
       {url ? <Percurso key={url} url={url} nome={nome} /> : id ? <Percurso id={id} nome={nome} /> : null}</div></DialogContent></Dialog> : null}</>
 }
+/** Prepara a página seguinte em segundo plano: tira as capas que faltam e deixa as outras já descarregadas. */
+export function Preparar({ l }: { l: { id: string; tem: boolean; n: number }[] }) {
+  useEffect(() => {
+    if (!l.length || (navigator as any).connection?.saveData) return; let vivo = true
+    const t = setTimeout(() => { for (const a of l) { if (a.tem) { new Image().src = `/api/miniatura?id=${encodeURIComponent(a.id)}`; continue } if (a.n < 0) continue; const k = vez++ % filas.length; filas[k] = filas[k].then(() => (vivo ? tirarCapa(`/api/media?id=${encodeURIComponent(a.id)}&n=${a.n}`, a.id).then((u) => { if (u) URL.revokeObjectURL(u) }) : undefined)).catch(() => {}) } }, 2500)
+    return () => { vivo = false; clearTimeout(t) }
+  }, [l])
+  return null
+}

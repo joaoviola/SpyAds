@@ -41,7 +41,7 @@ export async function aoVivo(f: { q?: string; dominio?: string; rede?: string; r
     // O TikTok não deixa procurar pela ligação: procura-se pelo nome do site.
     if (f.link) base.q = casa.split(".")[0].replace(/-/g, " ")
     const ps = paises.filter((x) => (L.tiktok ? TIKTOK_OFICIAL : TIKTOK).includes(x))
-    if (paises.length && !ps.length) { if (f.rede === "tiktok") avisos.push(f.pais ? "O TikTok não deixa pesquisar esse país. Aparecem só os da Europa que também correm lá." : "O TikTok não publica os anúncios desses países. Mudei a pesquisa para todos os que ele mostra."); if (f.rede === "tiktok" && !f.pais) tarefas.push(uma("tiktok", { ...base, pais: "" })) } else for (const pais of ps.length ? ps.slice(0, 1) : [""]) tarefas.push(uma("tiktok", { ...base, pais }))
+    if (paises.length && !ps.length) { if (f.rede === "tiktok") avisos.push(f.pais ? "O TikTok não deixa pesquisar esse país. Aparecem só os da Europa que também correm lá." : "O TikTok não publica os anúncios desses países. Mudei a pesquisa para todos os que ele mostra."); if (f.rede === "tiktok" && (!f.pais || termo)) tarefas.push(uma("tiktok", { ...base, pais: "" })) } else for (const pais of ps.length ? ps.slice(0, 1) : [""]) tarefas.push(uma("tiktok", { ...base, pais }))
   }
   const rs = await Promise.allSettled(tarefas), bons = rs.filter((r) => r.status === "fulfilled").map((r: any) => r.value), maus = rs.filter((r) => r.status === "rejected").map((r: any) => r.reason)
   if (!bons.length && maus.length) throw maus[0]

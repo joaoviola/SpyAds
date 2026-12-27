@@ -27,13 +27,20 @@ export async function tendencias(max: number) {
   await import("./db").then((d) => d.gravar("roda", n + feitas))
   return { feitas, novos: ids.length, ids, erro }
 }
-const TT: [string, string[]][] = [["PT", ["frete grátis", "curso", "promoção", "encomende"]], ["ES", ["envío gratis", "curso", "oferta", "descuento"]], ["IT", ["spedizione gratuita", "corso", "offerta", "sconto"]], ["FR", ["livraison gratuite", "formation", "promo", "offre"]], ["GB", ["free shipping", "course", "shop now", "discount"]], ["DE", ["kostenloser versand", "online kurs", "rabatt", "angebot"]], ["NL", ["gratis verzending", "cursus", "korting", "bestel nu"]], ["PL", ["darmowa dostawa", "kurs online", "promocja", "rabat"]]]
+const TT: [string, string[]][] = [["PT", ["frete grátis", "curso", "promoção", "encomende"]], ["ES", ["envío gratis", "curso", "oferta", "descuento"]], ["IT", ["spedizione gratuita", "corso", "offerta", "sconto"]], ["FR", ["livraison gratuite", "formation", "promo", "offre"]], ["GB", ["free shipping", "course", "shop now", "discount"]], ["DE", ["kostenloser versand", "online kurs", "rabatt", "angebot"]], ["NL", ["gratis verzending", "cursus", "korting", "bestel nu"]], ["PL", ["darmowa dostawa", "kurs online", "promocja", "rabat"]],
+  // Sem país: a API não deixa pedir o Brasil, a LATAM nem os Estados Unidos, mas devolve alguns quando a palavra é de lá.
+  ["", ["frete grátis para todo o brasil", "parcele em até 12x", "cupom de desconto", "pague com pix"]], ["", ["envíos a todo méxico", "envíos a todo colombia", "pago contraentrega", "compra en línea"]], ["", ["free us shipping", "made in usa", "order today", "save 50%"]]]
 /** O mesmo para o TikTok: um país e uma palavra de cada vez, na língua de lá. É grátis. */
 export async function rondaTikTok(max: number) {
   if (!(await ligadas()).tiktok) return { feitas: 0, ids: [] as string[], erro: "" }
   const n = await ler<number>("roda_tiktok", 0), ids: string[] = []; let feitas = 0, erro = ""
   await Promise.all(Array.from({ length: max }, async (_, i) => { const [pais, t] = TT[(n + i) % TT.length]; try { ids.push(...(await uma("tiktok", { q: t[Math.floor((n + i) / TT.length) % t.length], pais, estado: "ativos", formato: "video" })).ids); feitas++ } catch (e) { erro = (e as Error).message } }))
   if (feitas) await gravar("roda_tiktok", n + max); return { feitas, ids: [...new Set(ids)], erro }
+}
+/** Deixa anúncios prontos antes de alguém os pedir. No máximo uma vez a cada duas horas, e nunca faz a pessoa esperar. */
+export async function reabastecer() {
+  const r = await q("insert into tentativas values ('reabastecer', 1, now() + interval '2 hours') on conflict (chave) do update set n = 1, ate = excluded.ate where tentativas.ate < now() returning n"); if (!r.length) return
+  const k = await rondaTikTok(4); await fichas(k.ids, 60, 25_000); await miniaturas(k.ids, 40)
 }
 export async function verVigias(max: number, conta = "") {
   const vs = await q("select v.* from vigias v join contas c on c.id = v.conta where c.ativa and ($2 = '' or v.conta = $2) order by visto asc nulls first limit $1", [max, conta]); let novos = 0; const ids: string[] = []

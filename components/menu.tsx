@@ -4,6 +4,7 @@ import { AppBar, Avatar, Badge, Box, Chip, Divider, Drawer, IconButton, InputBas
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { Suspense, useEffect, useState, type ReactNode } from "react"
+import type { PrefetchKind } from "next/dist/client/components/router-reducer/router-reducer-types"
 import { lerPedido } from "@/lib/oferta"
 import { Sugestoes } from "./sugestoes"
 import { Tema } from "./tema"
@@ -46,6 +47,8 @@ function Andamento() {
   const c = usePathname(), p = useSearchParams().toString(), [a, setA] = useState(false)
   useEffect(() => setA(false), [c, p])
   useEffect(() => { const f = (e: MouseEvent) => { const l = (e.target as HTMLElement).closest?.("a"); if (!l || e.button || e.ctrlKey || e.metaKey || e.shiftKey || l.target || l.hasAttribute("download") || l.origin !== location.origin || l.pathname.startsWith("/api/") || (l.pathname + l.search === location.pathname + location.search)) return; setA(true) }; document.addEventListener("click", f); return () => document.removeEventListener("click", f) }, [])
+  // Ao pousar o rato ou o dedo num link, a página começa logo a ser preparada.
+  const r = useRouter(); useEffect(() => { let t: ReturnType<typeof setTimeout>, feito = new Map<string, number>(); const f = (e: Event) => { clearTimeout(t); const l = (e.target as HTMLElement).closest?.("a"); if (!l || l.target || l.hasAttribute("download") || l.origin !== location.origin || l.pathname.startsWith("/api/") || l.href === location.href) return; const h = l.pathname + l.search; if (Date.now() - (feito.get(h) ?? 0) < 30_000) return; t = setTimeout(() => { feito.set(h, Date.now()); r.prefetch(h, { kind: "full" as PrefetchKind }) }, e.type === "pointerdown" ? 0 : 90) }; document.addEventListener("pointerover", f); document.addEventListener("pointerdown", f); return () => { clearTimeout(t); document.removeEventListener("pointerover", f); document.removeEventListener("pointerdown", f) } }, [r])
   useEffect(() => { if (!a) return; const t = setTimeout(() => setA(false), 15_000); return () => clearTimeout(t) }, [a])
   return a ? <LinearProgress aria-label="A abrir" sx={{ position: "fixed", insetInline: 0, top: 0, zIndex: 1400 }} /> : null
 }
