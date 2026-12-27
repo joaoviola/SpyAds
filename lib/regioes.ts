@@ -17,7 +17,7 @@ export const REGIOES: { id: string; nome: string; paises: string[] }[] = [
 /** Onde a Meta devolve anúncios comerciais pela porta oficial, e onde o TikTok publica a biblioteca. */
 export const UE = ["AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE", "GB"]
 export const TIKTOK = [...UE, "CH", "NO", "IS", "LI", "TR"]
-/** Lista da porta oficial: developers.tiktok.com/doc/commercial-content-api-supported-countries */
-export const TIKTOK_OFICIAL = [...UE, "CH", "NO", "IS", "LI", "BR"]
+/** Porta oficial. A lista publicada pelo TikTok inclui o Brasil, mas a API recusa-o ("BR is not supported", 27/12/2026). */
+export const TIKTOK_OFICIAL = [...UE, "CH", "NO", "IS", "LI"]
 export const nomePais = (c: string) => PAISES[c] ?? c
 export function paisesDe(regiao: string, pais: string, locais: string[] = PADRAO) { if (pais) return [pais]; if (regiao === "locais") return locais; return REGIOES.find((r) => r.id === regiao)?.paises ?? [] }

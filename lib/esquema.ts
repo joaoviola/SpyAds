@@ -1,5 +1,5 @@
 import { GUARDIAO_SQL } from "./guardiao/esquema"
-export const VERSAO = "5"
+export const VERSAO = "6"
 /** Pode correr-se quantas vezes for preciso. */
 export const SQL = `
 create table if not exists definicoes (nome text primary key, valor jsonb not null);
@@ -28,6 +28,7 @@ alter table ads add column if not exists mapeado timestamptz;
 alter table ads add column if not exists pixels text[] not null default '{}';
 create index if not exists ads_pixels on ads using gin (pixels);
 alter table ads add column if not exists tela text not null default '';
+alter table ads add column if not exists achado text not null default '';
 create index if not exists ads_cobra on ads using gin (cobra);
 update ads set categoria = 'microsaas' where categoria in ('app', 'outro', 'servico') and (titulo || ' ' || texto) ~* '\\m(micro-?\\s?saas|saas|crm|erp|chatbot|software (online|de|para)|sistema de gest[ãa]o|plataforma de gest[ãa]o|ai tool)\\M';
 create index if not exists ads_oferta on ads (oferta) where oferta <> '';

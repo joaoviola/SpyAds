@@ -99,7 +99,7 @@ Nunca envie um ficheiro `.env` para o GitHub. O `.gitignore` já o impede.
 - **Posicionamento exato (Reels, Stories, feed):** lê-se pela forma da peça, e diz-se que é uma leitura.
 - **Público e idades:** só para anúncios vistos na Europa e no Reino Unido.
 - **Marketplace:** só aparecem os anúncios que a extensão vir quando você o abre.
-- **TikTok:** a porta oficial publica anúncios da Europa, do Reino Unido, da Suíça e do Brasil. Angola não está incluída.
+- **TikTok:** a porta oficial publica anúncios da Europa, do Reino Unido e da Suíça. Angola e o Brasil não estão incluídos.
 - Uma página copiada vem sem programas: contadores e quizzes ficam parados.
 
 ## Por dentro

@@ -6,7 +6,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import { CATEGORIAS, IDIOMAS, PLATAFORMAS, SITES } from "@/lib/classificar"
-import { PADRAO, PAISES, REGIOES, TIKTOK, TIKTOK_OFICIAL } from "@/lib/regioes"
+import { PADRAO, PAISES, REGIOES, TIKTOK } from "@/lib/regioes"
 import { cn } from "@/lib/utils"
 import { Chama } from "./chama"
 import { Dialog, DialogContent } from "./ui/dialog"
@@ -67,7 +67,7 @@ function Painel({ p, aberto, fecha }: { p: P; aberto: boolean; fecha: () => void
 const ATALHOS = ["pagamento na entrega", "acesso imediato", "pdf", "vercel.app", "lovable.app", "myshopify.com", "frete grátis", "baixe o aplicativo"]
 export function Filtros({ p }: { p: P }) {
   const [a, setA] = useState(false), reg = REGIOES.find((r) => r.id === (p.regiao ?? "locais")), lig: O = [...GRUPOS.filter((g) => p[g.k]).map((g) => [g.k, g.o.find((o) => o[0] === p[g.k])?.[1] ?? p[g.k]] as [string, string]).map(([k, t]) => [k, k === "minVersoes" ? `${t} versões` : k === "minTotal" ? `${t} anúncios na página` : k === "destino" ? `Leva a: ${t}` : t] as [string, string]), ...(p.pixel ? [["pixel", `Pixel ${p.pixel}`] as [string, string]] : []), ...(p.dominio ? [["dominio", p.dominio] as [string, string]] : []), ...(p.multi ? [["multi", "Mesma oferta em várias páginas"] as [string, string]] : []), ...(p.tambem ? [["tambem", "Também noutras redes"] as [string, string]] : []), ...(p.tempo ? [["tempo", TEMPO.find((t) => t[0] === p.tempo)?.[1] ?? ""] as [string, string]] : [])]
-  const lugares: O = [["#r", "Regiões"], ...REGIOES.map((r) => [`r:${r.id}`, r.nome] as [string, string]), ["#p", "Países"], ...[...new Set([...PADRAO, ...(reg?.paises ?? []), ...Object.keys(PAISES)])].filter((c) => p.rede !== "tiktok" || TIKTOK.includes(c) || TIKTOK_OFICIAL.includes(c)).map((c) => [c, PAISES[c]] as [string, string])]
+  const lugares: O = [["#r", "Regiões"], ...REGIOES.map((r) => [`r:${r.id}`, r.nome] as [string, string]), ["#p", "Países"], ...[...new Set([...PADRAO, ...(reg?.paises ?? []), ...Object.keys(PAISES)])].filter((c) => p.rede !== "tiktok" || TIKTOK.includes(c)).map((c) => [c, PAISES[c]] as [string, string])]
   return <div className="grid gap-3"><div className="sem-barra -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0"><button type="button" onClick={() => setA(true)} className={cn(T, "font-semibold")}><SlidersHorizontal className="size-[18px] text-primary" />Filtros{lig.length ? <span className="grid min-w-6 place-items-center rounded-full bg-primary px-1.5 text-sm font-bold text-primary-foreground">{lig.length}</span> : null}</button>
     <Link href={vai(p, "nivel", p.nivel === "vencedor" ? "" : "vencedor")} prefetch={false} scroll={false} aria-current={p.nivel === "vencedor" ? "true" : undefined} className={cn(T, p.nivel === "vencedor" && "border-fogo bg-fogo-claro text-fogo")}><Chama className="size-[18px]" />Vencedores</Link>
     <Lista p={p} k="pais" t="País ou região" I={MapPin} busca o={lugares} nome={p.pais ? PAISES[p.pais] : reg?.nome} /><Lista p={p} k="tempo" t="Tempo no ar" I={Clock} o={TEMPO} nome={p.tempo ? undefined : "Tempo no ar"} /><Lista p={p} k="ordem" t="Ordenar" I={ArrowDownUp} o={ORDEM} /></div>

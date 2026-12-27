@@ -69,7 +69,7 @@ const soEm = (r: string) => `a.plataformas <@ ${r === "facebook" ? "array['faceb
 /** Pesquisa na biblioteca própria. Tudo o que vem de fora entra como parâmetro. */
 export async function procurar(f: Filtro, conta = ""): Promise<{ ads: Ad[]; total: number }> {
   const p: unknown[] = [], onde: string[] = [], v = (x: unknown) => `$${p.push(x)}`
-  for (const t of (f.q ?? "").split(/\s+/).filter(Boolean).slice(0, 8)) { const k = v(`%${t.replace(/[\\%_]/g, "\\$&")}%`); onde.push(`(a.texto ilike ${k} or a.titulo ilike ${k} or a.anunciante ilike ${k} or a.dominio ilike ${k} or a.link ilike ${k})`) }
+  for (const t of (f.q ?? "").split(/\s+/).filter(Boolean).slice(0, 8)) { const k = v(`%${t.replace(/[\\%_]/g, "\\$&")}%`); onde.push(`(a.texto ilike ${k} or a.titulo ilike ${k} or a.anunciante ilike ${k} or a.dominio ilike ${k} or a.link ilike ${k} or a.achado ilike ${k})`) }
   if (f.rede === "tiktok") onde.push("a.rede = 'tiktok'"); else if (f.rede === "marketplace") onde.push("a.rede = 'meta' and ('marketplace' = any(a.plataformas) or a.link ~* 'facebook[.]com/marketplace')"); else if (f.rede && f.rede in COLOCACOES) onde.push(`a.rede = 'meta' and ${v(f.rede)} = any(a.plataformas)${f.tambem ? "" : ` and ${soEm(f.rede)}`}`)
   if (f.categoria === "dropshipping") onde.push(`(a.categoria = 'dropshipping' or (a.categoria in ('fisico', 'outro') and a.cobra && ${v(DROP)}::text[]))`); else if (f.categoria) onde.push(`a.categoria = ${v(f.categoria)}`)
   if (f.paises?.length) onde.push(`a.paises && ${v(f.paises)}::text[]`)
@@ -97,7 +97,7 @@ export async function procurar(f: Filtro, conta = ""): Promise<{ ads: Ad[]; tota
   if (f.guardados) onde.push(`exists(select 1 from guardados g where g.ad = a.id and g.conta = ${v(conta)}${f.pasta ? ` and g.pasta = ${v(f.pasta)}` : ""})`)
   if (f.vigia) onde.push(`exists(select 1 from novidades n join vigias w on w.id = n.vigia where n.ad = a.id and n.vigia = ${v(f.vigia)} and w.conta = ${v(conta)})`)
   // Nas tendências, a mesma página com o mesmo texto aparece uma só vez.
-  if (f.unicos) onde.push(`not exists(select 1 from ads z where z.rede = a.rede and z.anunciante_id = a.anunciante_id and a.anunciante_id <> '' and z.texto = a.texto and z.ativo and (z.versoes > a.versoes or (z.versoes = a.versoes and z.id < a.id))${f.paises?.length ? ` and z.paises && ${v(f.paises)}::text[]` : ""})`)
+  if (f.unicos) onde.push(`not exists(select 1 from ads z where z.rede = a.rede and z.anunciante_id = a.anunciante_id and a.anunciante_id <> '' and a.texto <> '' and z.texto = a.texto and z.ativo and (z.versoes > a.versoes or (z.versoes = a.versoes and z.id < a.id))${f.paises?.length ? ` and z.paises && ${v(f.paises)}::text[]` : ""})`)
   const w = onde.length ? `where ${onde.join(" and ")}` : "", por = Math.min(f.por ?? 24, 2000)
   const total = (await q(`select count(*)::int as n ${VISTA} ${w}`, p))[0].n
   const eu = v(conta), ads = await q<Ad>(`select ${COLUNAS}, exists(select 1 from guardados g where g.ad = a.id and g.conta = ${eu}) as guardado ${VISTA} ${w} order by ${ORDEM[f.ordem ?? "forca"] ?? ORDEM.forca}, a.id limit ${v(por)}::int offset ${v(Math.max(0, (f.pagina ?? 1) - 1) * por)}::int`, p)

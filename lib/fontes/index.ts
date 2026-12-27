@@ -20,7 +20,9 @@ export async function uma(rede: "meta" | "tiktok", p: Pedido): Promise<{ ids: st
   const c = (await q("select ids, total, seguinte from pesquisas where chave = $1 and em > now() - interval '6 hours'", [chave]))[0]; if (c) return c
   const fonte = rede === "meta" ? (L.mundial ? metaMundial : L.meta && (!p.pais || UE.includes(p.pais)) ? metaOficial : null) : L.tiktok ? tiktokOficial : L.mundial ? tiktokMundial : null
   if (!fonte) throw new Aviso(rede === "meta" ? (L.meta ? "A porta oficial da Meta só mostra anúncios comerciais da Europa. Para Angola, Brasil e outros países, ligue a fonte mundial em Ligações ou use a extensão." : "Ainda não há nenhuma fonte ligada. Abra Ligações, ou use a extensão no computador.") : "O TikTok ainda não está ligado. Abra Ligações.", 412)
-  const r = await fonte(p), ids = await juntar(r.ads)
+  const r = await fonte(p), ids = await juntar(r.ads), termo = (p.q ?? "").replace(/"/g, "").trim().toLowerCase().slice(0, 60)
+  // O TikTok não envia o texto do anúncio: guarda-se a palavra que o encontrou, para a pesquisa o voltar a mostrar.
+  if (rede === "tiktok" && termo && ids.length) await q("update ads set achado = left(achado || ' | ' || $2::text, 2000) where id = any($1) and position($2::text in achado) = 0", [ids, termo])
   await q("insert into pesquisas (chave, ids, total, seguinte) values ($1, $2, $3, $4) on conflict (chave) do update set ids = excluded.ids, total = excluded.total, seguinte = excluded.seguinte, em = now()", [chave, ids, r.total, r.seguinte])
   return { ids, total: r.total, seguinte: r.seguinte }
 }
