@@ -16,7 +16,7 @@
   /** A mesma conta do site (função forca, em lib/esquema.ts), sem a posição na lista, que aqui não se sabe. */
   function forca(a) {
     const r = Math.round, t = Math.max(0, a.total || 0)
-    return Math.min(!a.ativo ? 44 : diasDe(a) < 14 ? 64 : 100, (a.ativo ? 10 : 0) + Math.min(45, r(45 * Math.log(1 + diasDe(a)) / Math.log(91))) + Math.min(25, r(8 * Math.log(Math.max(1, a.versoes || 1)) / Math.LN2)) + Math.min(15, r(6 * Math.log10(1 + t))) + Math.min(5, (a.nredes || (a.plataformas || []).length) * 2) + Math.min(10, r(2 * Math.log10(1 + Math.max(0, a.alcance || 0)))))
+    return Math.min(!a.ativo ? 44 : diasDe(a) < 14 || ((a.versoes || 1) < 3 && t < 10 && (a.alcance || 0) < 1e5) ? 64 : 100, (a.ativo ? 10 : 0) + Math.min(45, r(45 * Math.log(1 + diasDe(a)) / Math.log(91))) + Math.min(25, r(8 * Math.log(Math.max(1, a.versoes || 1)) / Math.LN2)) + Math.min(15, r(6 * Math.log10(1 + t))) + Math.min(5, (a.nredes || (a.plataformas || []).length) * 2) + Math.min(10, r(2 * Math.log10(1 + Math.max(0, a.alcance || 0)))))
   }
   const nivel = (p) => (p >= 65 ? 'vencedor' : p >= 45 ? 'promissor' : 'teste')
   // A Meta deixa, dentro da página, os dados dos primeiros anúncios. O resto lê-se do ecrã.

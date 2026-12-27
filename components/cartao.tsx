@@ -13,11 +13,14 @@ export function Guardar({ id, ja }: { id: string; ja: boolean }) { const [g, set
 const filas: Promise<unknown>[] = [0, 1, 2, 3].map(() => Promise.resolve()); let vez = 0
 /** Há anúncios que chegam sem capa. Tira-se uma imagem do próprio vídeo e guarda-se, para a próxima vez já lá estar. */
 function tirarCapa(src: string, id: string): Promise<string> {
-  return new Promise((bom) => {
+  return new Promise((bom) => { let tenta = 0
     const v = document.createElement("video"), fim = (u: string) => { clearTimeout(r); v.onloadedmetadata = v.onseeked = v.onerror = null; v.removeAttribute("src"); v.load(); bom(u) }, r = setTimeout(() => fim(""), 15_000)
     v.muted = true; v.playsInline = true; v.preload = "metadata"; v.onerror = () => fim("")
     v.onloadedmetadata = () => { v.currentTime = Math.min(1, (v.duration || 2) / 2) }
-    v.onseeked = () => { try { const k = Math.min(1, 480 / v.videoWidth), c = document.createElement("canvas"); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k); c.getContext("2d")!.drawImage(v, 0, 0, c.width, c.height); c.toBlob((b) => { if (!b) return fim(""); void fetch(`/api/capa?id=${encodeURIComponent(id)}`, { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: b }).catch(() => {}); fim(URL.createObjectURL(b)) }, "image/jpeg", 0.8) } catch { fim("") } }
+    v.onseeked = () => { try { const k = Math.min(1, 480 / v.videoWidth), c = document.createElement("canvas"); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k); const x = c.getContext("2d", { willReadFrequently: true })!; x.drawImage(v, 0, 0, c.width, c.height)
+      // Muitos vídeos abrem a preto: procura-se um momento com imagem.
+      const p = x.getImageData(0, 0, c.width, c.height).data; let luz = 0, n = 0; for (let i = 0; i < p.length; i += 1600) { luz += (p[i] + p[i + 1] + p[i + 2]) / 3; n++ } if (luz / n < 16 && tenta++ < 2 && v.duration > 3) { v.currentTime = v.duration * (tenta === 1 ? 0.3 : 0.6); return }
+      c.toBlob((b) => { if (!b) return fim(""); void fetch(`/api/capa?id=${encodeURIComponent(id)}`, { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: b }).catch(() => {}); fim(URL.createObjectURL(b)) }, "image/jpeg", 0.8) } catch { fim("") } }
     v.src = src
   })
 }

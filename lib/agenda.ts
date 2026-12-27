@@ -32,7 +32,7 @@ const TT: [string, string[]][] = [["PT", ["frete grátis", "curso", "promoção"
 export async function rondaTikTok(max: number) {
   if (!(await ligadas()).tiktok) return { feitas: 0, ids: [] as string[], erro: "" }
   const n = await ler<number>("roda_tiktok", 0), ids: string[] = []; let feitas = 0, erro = ""
-  await Promise.all(Array.from({ length: max }, async (_, i) => { const [pais, t] = TT[(n + i) % TT.length]; try { ids.push(...(await uma("tiktok", { q: t[Math.floor((n + i) / TT.length) % t.length], pais, estado: "ativos" })).ids); feitas++ } catch (e) { erro = (e as Error).message } }))
+  await Promise.all(Array.from({ length: max }, async (_, i) => { const [pais, t] = TT[(n + i) % TT.length]; try { ids.push(...(await uma("tiktok", { q: t[Math.floor((n + i) / TT.length) % t.length], pais, estado: "ativos", formato: "video" })).ids); feitas++ } catch (e) { erro = (e as Error).message } }))
   if (feitas) await gravar("roda_tiktok", n + max); return { feitas, ids: [...new Set(ids)], erro }
 }
 export async function verVigias(max: number, conta = "") {

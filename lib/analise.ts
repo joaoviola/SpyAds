@@ -28,7 +28,7 @@ export function porque(a: Ad): { bom: boolean; t: string }[] {
     { bom: a.versoes >= 3, t: a.versoes >= 3 ? `${a.versoes} versões do mesmo criativo. Só se duplica o que resulta.` : a.versoes === 2 ? "Duas versões: ainda está a comparar." : "Uma só versão: ainda não está a escalar." },
     { bom: n >= 10, t: n >= 10 ? `A página tem ${n.toLocaleString("pt-PT")} anúncios no ar ao mesmo tempo.` : n ? `A página tem ${n} ${n === 1 ? "anúncio" : "anúncios"} no ar: investimento pequeno.` : "Ainda não contei os anúncios desta página." },
     { bom: a.plataformas.length >= 2, t: a.plataformas.length >= 2 ? `Corre em ${a.plataformas.length} redes.` : "Corre numa só rede." },
-    ...((a.alcance ?? 0) > 0 ? [{ bom: a.alcance! >= 10000, t: `Alcançou ${a.alcance!.toLocaleString("pt-PT")} pessoas, segundo a rede.` }] : []),
+    ...((a.alcance ?? 0) > 0 ? [{ bom: a.alcance! >= 100000, t: `Alcançou ${a.alcance!.toLocaleString("pt-PT")} pessoas, segundo a rede.` }] : []),
   ]
 }
 

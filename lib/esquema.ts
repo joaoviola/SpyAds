@@ -1,5 +1,5 @@
 import { GUARDIAO_SQL } from "./guardiao/esquema"
-export const VERSAO = "6"
+export const VERSAO = "7"
 /** Pode correr-se quantas vezes for preciso. */
 export const SQL = `
 create table if not exists definicoes (nome text primary key, valor jsonb not null);
@@ -56,8 +56,9 @@ create table if not exists ficheiros (id text primary key, modelo text not null 
 create index if not exists ficheiros_modelo on ficheiros (modelo);
 -- Força do anúncio, de 0 a 100. É uma estimativa: nenhuma rede publica vendas. A extensão usa a mesma conta (extensao/nucleo.js).
 create or replace function forca(inicio date, fim date, ativo boolean, versoes int, total int, redes int, alcance int, posicao int) returns int language sql stable as $f$
+  -- Só o tempo não chega para vencedor: falta um segundo sinal (três versões, dez anúncios da página ou cem mil pessoas).
   -- Parado nunca é vencedor. Com menos de 14 dias ainda não se provou nada.
-  select least(case when not ativo then 44 when coalesce(current_date - inicio, 0) < 14 then 64 else 100 end, (case when ativo then 10 else 0 end)
+  select least(case when not ativo then 44 when coalesce(current_date - inicio, 0) < 14 then 64 when coalesce(versoes, 1) < 3 and coalesce(total, 0) < 10 and coalesce(alcance, 0) < 100000 then 64 else 100 end, (case when ativo then 10 else 0 end)
     + least(45, round(45 * ln(1 + greatest(0, coalesce(case when ativo then current_date else fim end, current_date) - coalesce(inicio, current_date))) / ln(91)))
     + least(25, round(8 * ln(greatest(1, versoes)) / ln(2)))
     + least(15, round(6 * log(1 + greatest(0, coalesce(total, 0)))))

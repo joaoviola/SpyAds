@@ -1,4 +1,5 @@
 import { after } from "next/server"
+import { travar } from "@/lib/sessao"
 import { z } from "zod"
 import { umAd } from "@/lib/ads"
 import { rota } from "@/lib/api"
@@ -24,7 +25,7 @@ export const POST = rota(z.object({ id: z.string().regex(/^(meta|tiktok):\d{5,25
   if (d.acao === "esconder") await q("insert into bloqueados (conta, rede, anunciante_id, nome) values ($1, $2, $3, $4) on conflict do nothing", [eu.id, a.rede, a.anunciante_id, a.anunciante])
   if (d.acao === "mostrar") await q("delete from bloqueados where conta = $1 and rede = $2 and anunciante_id = $3", [eu.id, a.rede, a.anunciante_id])
   if (d.acao === "alcance") {
-    const L = await ligadas(); if (a.rede === "tiktok" && L.tiktok) { await umaFicha(d.id); return { ok: true } }
+    const L = await ligadas(); if (a.rede === "tiktok" && L.tiktok) { await travar(`ficha:${eu.id}`, 60, 60); await umaFicha(d.id); return { ok: true } }
     if (!L.mundial) throw new Aviso("Para ver o alcance, ligue a fonte mundial em Ligações.", 412)
     if (a.rede === "tiktok") { const { d: x, link, cta } = await detalhesTikTok(d.id.slice(7)), l = ligacao(link); await q("update ads set detalhes = $2, alcance = coalesce($3, alcance), link = coalesce(nullif($4, ''), link), dominio = coalesce(nullif($5, ''), dominio), oferta = coalesce(nullif($6, ''), oferta), cta = coalesce(nullif($7, ''), cta) where id = $1", [d.id, JSON.stringify(x), x.alcance, l, l ? dominioDe(l) : "", l ? chaveOferta(l) : "", cta.slice(0, 60)]); return { alcance: x.alcance } }
     const x = await detalhesMundial(d.id.slice(5)); await q("update ads set detalhes = $2, alcance = coalesce($3, alcance) where id = $1", [d.id, JSON.stringify(x), x.alcance]); return { alcance: x.alcance }
