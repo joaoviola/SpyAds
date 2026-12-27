@@ -1,0 +1,13 @@
+node_modules
+.next
+.git
+.dados
+.wrangler
+.vercel
+.env*
+!.env.example
+.dev.vars*
+chaves-*.txt
+docs
+testes
+cloudflare

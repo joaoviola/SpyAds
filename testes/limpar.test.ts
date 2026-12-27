@@ -1,0 +1,16 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+import { destinoBom, limparCss, limparHtml } from "../lib/limpar"
+import { semMarcas } from "../lib/links"
+const mau = /<\/?script|<\/style|onerror|onclick|onload|javascript:|expression|@import|behavior|<iframe|<object|<embed|srcdoc|https?:\/\/mau/i
+test("nada de perigoso passa no HTML", () => {
+  for (const h of ['<img src=x onerror=alert(1)>', '<svg><script>alert(1)</script></svg>', '<svg><animate onbegin=alert(1) attributeName=x></svg>', '<a href="java&#x73;cript:alert(1)">x</a>', '<a href="data:text/html,<script>1</script>">x</a>', '<iframe srcdoc="<script>1</script>"></iframe>', '<math><mi xlink:href="javascript:1">x</mi></math>', '<div style="background:url(javascript:alert(1))">x</div>', '<div style="width:expression(alert(1))">x</div>', '<style>@import "https://mau.com"</style>', '<noscript><p title="</noscript><img src=x onerror=alert(1)>">', '<form action="https://mau.com"><button formaction="https://mau.com">x</button></form>', '<svg><use href="https://mau.com/#a"/></svg>', '<img src="https://mau.com/p.gif">', '<template><img src=x onerror=1></template>', '<svg><foreignObject><img onerror=1></foreignObject></svg>', '<p style="content:\'</style><script>1</script>\'">x</p>', '<img src="/api/exportar?x=1">', '<meta http-equiv=refresh content="0;url=https://mau.com">', '<svg><style><img src=x onerror=1></style></svg>', '<div style="background-image:image-set(\'https://mau.com/a\' 1x)">x</div>', '<circle fill="url(https://mau.com/a)">']) assert.ok(!mau.test(limparHtml(h, { novo: true }).replace(/data-fj-era="[^"]*"/g, "")), `${h} => ${limparHtml(h, { novo: true })}`)
+  assert.equal(limparHtml('<img src="/api/exportar?x=1">'), '<img src="">')
+})
+test("nada de perigoso passa no CSS", () => { for (const c of ['@import url("https://mau.com/x.css");a{color:red}', "a{behavior:url(x.htc)}", "a{background:url(https://mau.com/t.gif)}", "a{width:expression(alert(1))}", 'a{content:"</</style style>"}', 'a{content:"</style><script>1</script>"}', "a{--x:url(https://mau.com/a)}", "a{b:u\\72l(https://mau.com/a)}", 'a{background:-webkit-image-set("https://mau.com/a" 1x)}', "@font-face{font-family:x;src:url(https://mau.com/f.woff2)}"]) assert.ok(!mau.test(limparCss(c).replace(/<script>/g, "")) && !limparCss(c).includes("</"), `${c} => ${limparCss(c)}`) })
+test("o que é bom fica igual", () => {
+  const h = '<section class="a" id="b" style="color:red;padding:4px"><h1>Olá &amp; bem-vindo</h1><ul><li>1</li></ul><svg viewBox="0 0 2 2"><path d="M0 0h2"></path></svg></section>'; assert.equal(limparHtml(h), h); assert.equal(limparHtml(limparHtml(h)), limparHtml(h))
+  assert.match(limparCss("@media(max-width:600px){.g{display:grid;gap:8px}}@keyframes x{from{opacity:0}}:root{--c:#fff}a{color:var(--c);width:calc(100% - 2px)}"), /@media.*display:grid.*@keyframes.*--c:.*calc\(/)
+  assert.match(limparHtml('<a href="https://loja.com/x" class="b">x</a>', { novo: true }), /href="#"/); assert.match(limparHtml('<a href="https://wa.me/244">x</a>'), /https:\/\/wa\.me\/244/)
+})
+test("destinos", () => { assert.equal(destinoBom("javascript:1"), ""); assert.equal(destinoBom("#a"), "#a"); assert.equal(semMarcas("https://a.com/p/?utm_source=x&fbclid=1&cor=2#z"), "https://a.com/p?cor=2") })

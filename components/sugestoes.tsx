@@ -1,0 +1,23 @@
+"use client"
+import { Plus, X } from "lucide-react"
+import { useEffect, useState } from "react"
+import { CONJUNTOS, type Lingua } from "@/lib/sugestoes"
+import { cn } from "@/lib/utils"
+import { Dialog, DialogContent } from "./ui/dialog"
+import { pedir } from "./pedir"
+const LINGUAS: [Lingua, string][] = [["pt", "Português"], ["es", "Espanhol"], ["en", "Inglês"]], S = "min-h-10 rounded-lg px-3 text-[15px] font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const chip = "inline-flex min-h-10 items-center rounded-full border bg-card px-4 text-[15px] font-medium outline-none hover:border-primary hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50"
+/** Palavras prontas a pesquisar, por conjunto e por língua, mais as da própria pessoa. */
+export function Sugestoes({ aberto, fecha, ao }: { aberto: boolean; fecha: () => void; ao: (t: string) => void }) {
+  const [l, setL] = useState<Lingua>("pt"), [k, setK] = useState(""), [f, setF] = useState(""), [m, setM] = useState<string[] | null>(null), [e, setE] = useState("")
+  useEffect(() => { if (aberto && !m) pedir("palavras", { acao: "listar" }).then((j) => setM(j.palavras ?? []), () => setM([])) }, [aberto, m])
+  const vai = (t: string) => { fecha(); ao(t) }, bate = (t: string) => t.toLowerCase().includes(f.trim().toLowerCase()), ver = CONJUNTOS.filter((c) => !k || c.id === k).map((c) => ({ ...c, l: c.termos[l].filter(bate) })).filter((c) => c.l.length), minhas = (m ?? []).filter(bate)
+  const junta = async () => { const t = f.trim(); if (t.length < 2) return; setE(""); try { await pedir("palavras", { acao: "juntar", termo: t }); setM([t, ...(m ?? []).filter((x) => x !== t)]); setF("") } catch (x) { setE((x as Error).message) } }
+  return <Dialog open={aberto} onOpenChange={(x) => { if (!x) fecha() }}><DialogContent title="Palavras sugeridas" className="grid max-h-[85dvh] max-w-3xl content-start gap-4 overflow-y-auto">
+    <form className="flex gap-2" onSubmit={(x) => { x.preventDefault(); if (f.trim()) vai(f) }}><input value={f} onChange={(x) => setF(x.target.value)} aria-label="Procurar ou escrever uma palavra" placeholder="Procurar, ou escrever a sua" className="h-11 min-w-0 flex-1 rounded-lg border border-input bg-transparent px-3 text-base outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" /><button type="button" onClick={junta} disabled={f.trim().length < 2} className="flex min-h-11 items-center gap-1.5 rounded-lg border px-3 text-[15px] font-semibold outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"><Plus className="size-4" />Guardar</button></form>{e ? <p role="alert" className="text-destructive">{e}</p> : null}
+    <div role="group" aria-label="Língua" className="flex w-fit rounded-xl bg-muted p-1">{LINGUAS.map(([v, t]) => <button key={v} type="button" aria-pressed={l === v} onClick={() => setL(v)} className={cn(S, l === v && "bg-card shadow-sm")}>{t}</button>)}</div>
+    <div role="group" aria-label="Conjunto" className="sem-barra -mx-1 flex gap-1 overflow-x-auto px-1">{[["", "Todas"], ...CONJUNTOS.map((c) => [c.id, c.nome])].map(([v, t]) => <button key={v} type="button" aria-pressed={k === v} onClick={() => setK(v)} className={cn(S, "shrink-0", k === v ? "bg-secondary" : "text-muted-foreground hover:bg-accent")}>{t}</button>)}</div>
+    {minhas.length && !k ? <section className="grid gap-2"><h3 className="font-bold">As minhas</h3><div className="flex flex-wrap gap-2">{minhas.map((t) => <span key={t} className="inline-flex items-center rounded-full border bg-card pl-4 text-[15px] font-medium"><button type="button" className="min-h-10 hover:text-primary" onClick={() => vai(t)}>{t}</button><button type="button" aria-label={`Tirar ${t}`} className="grid size-10 place-items-center rounded-full text-muted-foreground hover:text-foreground" onClick={() => { setM(m!.filter((x) => x !== t)); pedir("palavras", { acao: "tirar", termo: t }).catch(() => {}) }}><X className="size-4" /></button></span>)}</div></section> : null}
+    {ver.map((c) => <section key={c.id} className="grid gap-2"><h3 className="font-bold">{c.nome}</h3>{c.agressivo ? <p className="text-[15px] text-muted-foreground">Promessas fortes. Servem para estudar o gancho: copiá-las costuma dar anúncio recusado e conta bloqueada.</p> : null}<div className="flex flex-wrap gap-2">{c.l.map((t) => <button key={t} type="button" className={chip} onClick={() => vai(t)}>{t}</button>)}</div></section>)}
+    {!ver.length && !minhas.length ? <p className="text-muted-foreground">Nenhuma sugestão com isso. Carregue em Enter para pesquisar na mesma.</p> : null}</DialogContent></Dialog>
+}

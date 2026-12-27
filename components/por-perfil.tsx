@@ -1,0 +1,19 @@
+"use client"
+import { BadgeCheck, ChevronRight, LoaderCircle, Search } from "lucide-react"
+import { useRouter } from "next/navigation"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { Button } from "./ui/button"
+import { pedir } from "./pedir"
+type P = { id: string; nome: string; gostos: number | null; tipo: string; instagram: string; vistos: number }
+const n = (x: number) => x.toLocaleString("pt-PT")
+/** De um nome de página até a todos os anúncios dela. Se só houver uma certa, abre-a logo. */
+export function PorPerfil({ t }: { t: string }) {
+  const r = useRouter(), [l, setL] = useState<P[] | null>(null), [e, setE] = useState(""), [a, setA] = useState(""), [fonte, setFonte] = useState(true), fez = useRef("")
+  const abre = useCallback(async (id: string, comFonte: boolean) => { setA(id); if (comFonte) try { await pedir("vivo", { pagina: id }) } catch (x) { setE((x as Error).message) } r.push(`/explorar?anunciante=meta:${id}&estado=todos`) }, [r])
+  useEffect(() => { if (fez.current === t) return; fez.current = t; setL(null); setE(""); pedir("perfil", { t }).then((j) => { setFonte(j.fonte); setL(j.paginas); if (j.certo) abre(j.certo, j.fonte) }, (x) => { setL([]); setE(x.message) }) }, [t, abre])
+  if (!l || a) return <p role="status" className="flex items-center gap-2 text-lg"><LoaderCircle className="animate-spin" />{a ? "A trazer todos os anúncios desta página…" : "À procura da página…"}</p>
+  return <section className="grid gap-4">{e ? <p role="alert" className="font-medium text-destructive">{e}</p> : null}
+    {l.length ? <><p className="text-muted-foreground">Qual destas páginas é?</p><ul className="grid gap-2 md:grid-cols-2">{l.map((x) => <li key={x.id}><button type="button" onClick={() => abre(x.id, fonte)} className="flex min-h-16 w-full items-center gap-3 rounded-2xl border bg-card p-4 text-left outline-none hover:border-input focus-visible:ring-[3px] focus-visible:ring-ring/50"><span className="grid size-11 shrink-0 place-items-center rounded-full bg-secondary font-bold">{x.nome[0]?.toUpperCase()}</span><span className="min-w-0 flex-1"><b className="block truncate">{x.nome}</b><span className="block truncate text-[15px] text-muted-foreground">{[x.tipo, x.gostos != null ? `${n(x.gostos)} gostos` : "", x.instagram ? `@${x.instagram}` : "", x.vistos ? `${n(x.vistos)} já vistos` : ""].filter(Boolean).join(" · ") || "Página"}</span></span><ChevronRight className="size-5 shrink-0 text-muted-foreground" /></button></li>)}</ul></> : e ? null : <div className="grid justify-items-start gap-3 rounded-2xl border border-dashed border-input p-6"><h2 className="text-xl font-bold">Não encontrei essa página</h2><p className="max-w-xl text-muted-foreground">{fonte ? "Confirme como o nome está escrito, ou cole o endereço da página." : "Sem a fonte mundial ligada, só conheço as páginas que já estão na biblioteca. Ligue-a em Ligações, ou abra a página na biblioteca oficial com a extensão."}</p><Button type="button" variant="outline" onClick={() => r.push(`/explorar?q=${encodeURIComponent(t)}&regiao=todas&vivo=1`)}><Search />Procurar como palavra</Button></div>}</section>
+}
+/** Traz também os anúncios que a página já desligou: é aí que se vê o que não resultou. */
+export function TrazerParados({ id }: { id: string }) { const r = useRouter(), [a, setA] = useState(false), [m, setM] = useState(""); return <span className="inline-flex flex-wrap items-center gap-3"><Button type="button" variant="outline" disabled={a} onClick={async () => { setA(true); setM(""); try { const j = await pedir("vivo", { pagina: id, estado: "todos" }); setM(`${j.quantos} trazidos.`); r.refresh() } catch (x) { setM((x as Error).message) } setA(false) }}>{a ? <LoaderCircle className="animate-spin" /> : <BadgeCheck />}Trazer também os parados</Button><span role="status" className="text-[15px] text-muted-foreground">{m}</span></span> }

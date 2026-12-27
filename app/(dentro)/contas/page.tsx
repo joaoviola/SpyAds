@@ -1,0 +1,11 @@
+import { Acao } from "@/components/acao"
+import { NovaConta, NovoConvite } from "@/components/formularios"
+import { Topo, Vazio } from "@/components/pagina"
+import { Badge } from "@/components/ui/badge"
+import { q } from "@/lib/db"
+import { minha } from "@/lib/sessao"
+export const metadata = { title: "Contas" }
+export default async function P() {
+  await minha(true); const l = await q("select c.id, c.nome, c.email, c.ativa, c.senha <> '' as aberta, c.visto, (select count(*)::int from aparelhos a where a.conta = c.id) as nav, (select coalesce(sum(n), 0)::int from gastos g where g.conta = c.id and g.dia > current_date - 30) as gasto from contas c where papel = 'membro' order by em desc")
+  return <><Topo t="Contas">Só entra, no site e na extensão, quem tiver uma conta aberta por si. Cada pessoa vê os seus guardados, vigias e páginas. A biblioteca de anúncios é de todos.</Topo><NovaConta />{l.length ? <ul>{l.map((c) => <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 border-b py-4"><div><p className="flex flex-wrap items-center gap-2 text-lg font-bold">{c.nome}{!c.ativa ? <Badge variant="fogo">Suspensa</Badge> : !c.aberta ? <Badge variant="outline">Por aceitar</Badge> : null}</p><p className="text-[15px] text-muted-foreground">{c.email} · {c.nav} {c.nav === 1 ? "navegador ligado" : "navegadores ligados"} · {c.gasto} pesquisas pagas em 30 dias{c.visto ? ` · entrou a ${new Date(c.visto).toLocaleDateString("pt-PT")}` : ""}</p></div><div className="flex flex-wrap items-center gap-2">{c.ativa ? <><NovoConvite id={c.id} texto={c.aberta ? "Nova palavra-passe" : "Novo convite"} /><Acao rota="contas" dados={{ acao: "suspender", id: c.id }} variant="outline" size="sm" confirma={`${c.nome} deixa de entrar no site e na extensão agora mesmo.`}>Suspender</Acao></> : <Acao rota="contas" dados={{ acao: "ativar", id: c.id }} variant="outline" size="sm">Voltar a abrir</Acao>}<Acao rota="contas" dados={{ acao: "apagar", id: c.id }} variant="ghost" size="sm" confirma={`Apaga a conta de ${c.nome}, com os guardados, as vigias e as páginas. Não se pode voltar atrás.`}>Apagar</Acao></div></li>)}</ul> : <Vazio t="Ainda só existe a sua conta">Abra uma conta aqui em cima e mande a ligação do convite à pessoa. Ela escolhe a palavra-passe.</Vazio>}</>
+}

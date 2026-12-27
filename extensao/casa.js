@@ -1,0 +1,1 @@
+globalThis.FAREJO_CASA = ""

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "spyads",
+  "main": "cloudflare/porta.ts",
+  "compatibility_date": "2026-12-01",
+  "containers": [{ "class_name": "Site", "image": "./Dockerfile", "instance_type": "standard-1", "max_instances": 1 }],
+  "durable_objects": { "bindings": [{ "name": "SITE", "class_name": "Site" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Site"] }],
+  "triggers": { "crons": ["17 5 * * *"] },
+  "observability": { "enabled": true }
+}

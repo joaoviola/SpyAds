@@ -1,0 +1,51 @@
+import "server-only"
+import { uma, ligadas } from "./fontes"
+import { medir, miniaturas } from "./imagem"
+import { mapear } from "./mapear"
+import { ler, q } from "./db"
+import { guardian } from "./guardiao/meu"
+import { PADRAO, UE } from "./regioes"
+
+const PT = ["AO", "BR", "MZ", "PT", "CV", "GW", "ST", "TL"], ES = ["ES", "MX", "AR", "CL", "CO", "PE", "UY", "PY", "BO", "EC", "VE", "CR", "PA", "DO", "GT"]
+/** O que se pergunta sozinho, por categoria. Roda todos os dias, para encher as tendências sem gastar o plano. */
+export const TERMOS: Record<"pt" | "es" | "en", string[]> = {
+  pt: ["entrega grátis", "pagamento na entrega", "curso online", "ebook", "baixar aplicativo", "jogo grátis", "compre agora", "oferta limitada", "agende agora", "importação"],
+  es: ["envío gratis", "pago contra entrega", "curso online", "ebook", "descargar app", "juego gratis", "compra ahora", "oferta limitada"],
+  en: ["free shipping", "cash on delivery", "online course", "ebook", "download app", "play now", "shop now", "limited offer"],
+}
+const lingua = (p: string): "pt" | "es" | "en" => (PT.includes(p) ? "pt" : ES.includes(p) ? "es" : "en")
+export async function tendencias(max: number) {
+  const L = await ligadas(); if (!L.mundial && !L.meta) return { feitas: 0, novos: 0, erro: "Sem fonte ligada" }
+  let paises = await ler<string[]>("paises_locais", PADRAO); const extra = await ler<string[]>("paises_extra", ["US"]); paises = [...paises, ...extra]; if (!L.mundial) { paises = paises.filter((p) => UE.includes(p)); if (!paises.length) paises = ["PT"] }
+  const n = await ler<number>("roda", 0), desde = new Date(Date.now() - 7 * 86400_000).toISOString().slice(0, 10), ids: string[] = []; let feitas = 0, erro = ""
+  for (let i = 0; i < max; i++) {
+    const k = n + i, pais = paises[k % paises.length], t = TERMOS[lingua(pais)], termo = t[Math.floor(k / paises.length) % t.length]
+    // Uma volta com os lançados nos últimos 7 dias, outra com os que já correm há mais tempo.
+    try { ids.push(...(await uma("meta", { q: termo, pais, estado: "ativos", ordem: "forca", ...(k % 2 ? {} : { desde }) })).ids); feitas++ } catch (e) { erro = (e as Error).message; break }
+  }
+  await import("./db").then((d) => d.gravar("roda", n + feitas))
+  return { feitas, novos: ids.length, ids, erro }
+}
+export async function verVigias(max: number, conta = "") {
+  const vs = await q("select v.* from vigias v join contas c on c.id = v.conta where c.ativa and ($2 = '' or v.conta = $2) order by visto asc nulls first limit $1", [max, conta]); let novos = 0; const ids: string[] = []
+  for (const v of vs) {
+    try {
+      const pais = v.pais === "ALL" ? "" : v.pais, r = await uma(v.rede, v.tipo === "anunciante" && v.rede === "meta" ? { pagina_id: v.valor, pais, ordem: "novos" } : { q: v.tipo === "dominio" ? `"${v.valor}"` : v.valor, pais, ordem: "novos" })
+      const primeira = !v.visto, s = await q("insert into novidades (vigia, ad, lida) select $1, x, $3 from unnest($2::text[]) x on conflict do nothing returning ad", [v.id, r.ids, primeira]); if (!primeira) novos += s.length; ids.push(...r.ids)
+      await q("update vigias set visto = now(), erro = null where id = $1", [v.id])
+    } catch (e) { await q("update vigias set erro = $2 where id = $1", [v.id, (e as Error).message.slice(0, 200)]) }
+  }
+  return { vistas: vs.length, novos, ids }
+}
+/** Uma vez por dia. */
+export async function diaria() {
+  const plano = await ler<number>("automaticas", 6), v = await verVigias(Math.ceil(plano / 2)), t = await tendencias(plano)
+  await miniaturas([...new Set([...(t.ids ?? []), ...v.ids])], 90)
+  await medir(400); await mapear(24).catch(() => 0)
+  await q("delete from sessoes where expira < now()"); await q("delete from convites where expira < now()"); await q("delete from pedidos where expira < now()"); await q("delete from tentativas where ate < now()"); await q("delete from partilhas where expira < now()"); await q("delete from pesquisas where em < now() - interval '2 days'"); await q("delete from inspecoes where em < now() - interval '30 days'"); await q("delete from gastos where dia < current_date - 90")
+  // Um anúncio que ninguém guardou e não se vê há 120 dias sai, para a base gratuita não encher.
+  await q("delete from ads where visto < now() - interval '120 days' and not exists (select 1 from guardados g where g.ad = ads.id) and not exists (select 1 from novidades n where n.ad = ads.id) and not exists (select 1 from partilhas p where p.ad = ads.id)")
+  await guardian.sweep()
+  const r = { em: new Date().toISOString(), pesquisas: t.feitas + v.vistas, anuncios: t.novos, vigias: v.novos, erro: t.erro || null }
+  await import("./db").then((d) => d.gravar("ultima_ronda", r)); return r
+}

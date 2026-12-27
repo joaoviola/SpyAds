@@ -1,0 +1,84 @@
+{
+  "manifest_version": 3,
+  "name": "Farejo: anúncios vencedores",
+  "short_name": "Farejo",
+  "version": "3.0.0",
+  "description": "Marca os anúncios vencedores na Biblioteca da Meta e do TikTok e guarda-os na sua conta. Precisa de conta.",
+  "permissions": [
+    "storage",
+    "downloads",
+    "activeTab",
+    "scripting"
+  ],
+  "optional_permissions": [
+    "tabs"
+  ],
+  "host_permissions": [
+    "https://*.fbcdn.net/*",
+    "https://*.tiktokcdn.com/*",
+    "https://*.tiktokcdn-eu.com/*",
+    "https://*.tiktokcdn-us.com/*",
+    "https://*.ibyteimg.com/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://localhost/*"
+  ],
+  "background": {
+    "service_worker": "fundo.js"
+  },
+  "action": {
+    "default_popup": "janela.html",
+    "default_icon": {
+      "32": "icones/32.png",
+      "128": "icones/128.png",
+      "16": "icones/16.png"
+    }
+  },
+  "icons": {
+    "32": "icones/32.png",
+    "128": "icones/128.png",
+    "48": "icones/48.png",
+    "16": "icones/16.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.facebook.com/ads/library/*",
+        "https://web.facebook.com/ads/library/*",
+        "https://library.tiktok.com/*"
+      ],
+      "js": [
+        "nucleo.js",
+        "conteudo.js"
+      ],
+      "css": [
+        "conteudo.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.facebook.com/*",
+        "https://web.facebook.com/*",
+        "https://m.facebook.com/*"
+      ],
+      "exclude_matches": [
+        "https://*.facebook.com/ads/*",
+        "https://*.facebook.com/login*",
+        "https://*.facebook.com/checkpoint/*",
+        "https://*.facebook.com/settings*",
+        "https://*.facebook.com/messages*"
+      ],
+      "js": [
+        "nucleo.js",
+        "feed.js"
+      ],
+      "css": [
+        "conteudo.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "minimum_chrome_version": "116"
+}
