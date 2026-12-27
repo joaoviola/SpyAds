@@ -29,7 +29,7 @@ export async function uma(rede: "meta" | "tiktok", p: Pedido): Promise<{ ids: st
 export async function aoVivo(f: { q?: string; dominio?: string; rede?: string; regiao?: string; pais?: string; estado?: string; formato?: string; maxDias?: number; ordem?: string; link?: string }): Promise<Resposta> {
   if (f.rede === "marketplace") return { ids: [], total: null, seguinte: null, avisos: ["A Meta não diz que anúncios passaram no Marketplace, por isso nenhuma fonte os traz. Aqui aparecem os que a extensão vê quando você abre o Marketplace no computador."] }
   const locais = await ler<string[]>("paises_locais", PADRAO), paises = paisesDe(f.regiao ?? "", f.pais ?? "", locais).slice(0, 4)
-  const casa = f.link ? dominioDe(f.link) : "", termo = f.link ? `"${ALUGADAS.test(casa) ? chaveOferta(f.link) || casa : casa}"` : f.dominio ? `"${f.dominio}"` : (f.q ?? "").trim(); if (!termo) throw new Aviso("Escreva o que procura, ou escolha um site.")
+  const casa = f.link ? dominioDe(f.link) : "", termo = f.link ? `"${ALUGADAS.test(casa) ? chaveOferta(f.link) || casa : casa}"` : f.dominio ? `"${f.dominio}"` : (f.q ?? "").trim(); if (!termo && f.rede !== "tiktok") throw new Aviso("Escreva o que procura, ou escolha um site.")
   const base: Pedido = { q: termo, estado: f.estado, formato: f.formato, ordem: f.ordem === "novos" ? "novos" : "forca", ...(f.maxDias != null ? { desde: new Date(Date.now() - f.maxDias * 86400_000).toISOString().slice(0, 10) } : {}) }
   const avisos: string[] = [], L = await ligadas(), tarefas: Promise<{ ids: string[]; total: number | null; seguinte: string | null }>[] = []
   if (f.rede !== "tiktok") {
@@ -41,7 +41,7 @@ export async function aoVivo(f: { q?: string; dominio?: string; rede?: string; r
     // O TikTok não deixa procurar pela ligação: procura-se pelo nome do site.
     if (f.link) base.q = casa.split(".")[0].replace(/-/g, " ")
     const ps = paises.filter((x) => (L.tiktok ? TIKTOK_OFICIAL : TIKTOK).includes(x))
-    if (paises.length && !ps.length) { if (f.rede === "tiktok") avisos.push("O TikTok não publica os anúncios desse país. Mudei a pesquisa para todos os países que ele mostra."); if (f.rede === "tiktok") tarefas.push(uma("tiktok", { ...base, pais: "" })) } else for (const pais of ps.length ? ps.slice(0, 1) : [""]) tarefas.push(uma("tiktok", { ...base, pais }))
+    if (paises.length && !ps.length) { if (f.rede === "tiktok") avisos.push(f.pais ? "O TikTok não publica os anúncios desse país." : "O TikTok não publica os anúncios desses países. Mudei a pesquisa para todos os que ele mostra."); if (f.rede === "tiktok" && !f.pais) tarefas.push(uma("tiktok", { ...base, pais: "" })) } else for (const pais of ps.length ? ps.slice(0, 1) : [""]) tarefas.push(uma("tiktok", { ...base, pais }))
   }
   const rs = await Promise.allSettled(tarefas), bons = rs.filter((r) => r.status === "fulfilled").map((r: any) => r.value), maus = rs.filter((r) => r.status === "rejected").map((r: any) => r.reason)
   if (!bons.length && maus.length) throw maus[0]

@@ -1,9 +1,9 @@
 "use client"
-import { AltRoute, BarChart, ChevronLeft, ChevronRight, Bookmark, BookmarkBorder, Calculate, Checklist, CleaningServices, Dashboard, Explore, Extension, FormatQuote, ImageSearch, Layers, Link as LinkIcon, Logout, Menu as MenuIcon, NotificationsNone, Palette, People, PhoneIphone, Public, Search, Shield, Storefront, VpnKey, EmojiEvents, Description, UnfoldMore } from "@mui/icons-material"
-import { AppBar, Avatar, Badge, Box, Chip, Divider, Drawer, IconButton, InputBase, List, ListItemButton, ListItemIcon, ListItemText, Menu, MenuItem, Paper, Toolbar, Tooltip } from "@mui/material"
+import { AltRoute, BarChart, Bookmark, BookmarkBorder, Calculate, Checklist, CleaningServices, Dashboard, Explore, Extension, FormatQuote, ImageSearch, Layers, Link as LinkIcon, Logout, Menu as MenuIcon, MenuOpen, NotificationsNone, Palette, People, PhoneIphone, Public, Search, Shield, Storefront, VpnKey, EmojiEvents, Description, UnfoldMore } from "@mui/icons-material"
+import { AppBar, Avatar, Badge, Box, Chip, Divider, Drawer, IconButton, InputBase, LinearProgress, List, ListItemButton, ListItemIcon, ListItemText, Menu, MenuItem, Paper, Toolbar, Tooltip } from "@mui/material"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { Suspense, useState, type ReactNode } from "react"
+import { Suspense, useEffect, useState, type ReactNode } from "react"
 import { lerPedido } from "@/lib/oferta"
 import { Sugestoes } from "./sugestoes"
 import { Tema } from "./tema"
@@ -41,12 +41,21 @@ function Rodape({ menu, novas }: { menu: () => void; novas: number }) {
     <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr 78px 1fr 1fr", px: 0.5, bgcolor: "background.paper", borderRadius: "22px 22px 0 0", maskImage: RECORTE, WebkitMaskImage: RECORTE, pb: "env(safe-area-inset-bottom)" }}>{ESQ.map(I)}<Box aria-hidden="true" sx={{ alignSelf: "end", pb: "9px", textAlign: "center", fontSize: 12.5, fontWeight: 700, color: meio ? "primary.main" : "text.secondary" }}>Explorar</Box>{DIR.map(I)}
       <Box component="button" type="button" onClick={menu} aria-label="Abrir menu" sx={item(false)}><span className="i"><Badge color="error" variant="dot" invisible={!novas}><MenuIcon sx={{ fontSize: 23 }} /></Badge></span>Mais</Box></Box></Box>
 }
+/** Uma linha no topo mostra que o clique foi recebido, enquanto o servidor responde. */
+function Andamento() {
+  const c = usePathname(), p = useSearchParams().toString(), [a, setA] = useState(false)
+  useEffect(() => setA(false), [c, p])
+  useEffect(() => { const f = (e: MouseEvent) => { const l = (e.target as HTMLElement).closest?.("a"); if (!l || e.button || e.ctrlKey || e.metaKey || e.shiftKey || l.target || l.hasAttribute("download") || l.origin !== location.origin || l.pathname.startsWith("/api/") || (l.pathname + l.search === location.pathname + location.search)) return; setA(true) }; document.addEventListener("click", f); return () => document.removeEventListener("click", f) }, [])
+  useEffect(() => { if (!a) return; const t = setTimeout(() => setA(false), 15_000); return () => clearTimeout(t) }, [a])
+  return a ? <LinearProgress aria-label="A abrir" sx={{ position: "fixed", insetInline: 0, top: 0, zIndex: 1400 }} /> : null
+}
 export function Moldura({ logo, children, ...q }: Q & { logo: ReactNode; children: ReactNode }) {
   const [a, setA] = useState(false), [curto, setCurto] = useState(!!q.curto), W = curto ? 76 : L
   const muda = () => { const n = !curto; setCurto(n); document.cookie = `menu=${n ? "curto" : "largo"}; path=/; max-age=31536000; samesite=lax` }
-  const lado = (c: boolean) => <><Box sx={{ px: c ? 0 : 2, pt: 2, pb: 1, ...(c ? { display: "grid", placeItems: "center", "& b": { display: "none" } } : {}) }}><Link href="/" prefetch={false} aria-label="Início">{logo}</Link></Box><Itens novas={q.novas} ao={() => setA(false)} curto={c} /><Conta dono={q.dono} nome={q.nome} curto={c} /></>
+  const botao = <Tooltip title={curto ? "Abrir o menu" : "Recolher o menu"} placement="right"><IconButton onClick={muda} aria-label={curto ? "Expandir o menu" : "Recolher o menu"} aria-expanded={!curto} size="small">{curto ? <MenuIcon /> : <MenuOpen />}</IconButton></Tooltip>
+  const lado = (c: boolean, fixo = false) => <><Box sx={{ px: c ? 0 : 2, pr: c ? 0 : 1, pt: 2, pb: 1, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, ...(c ? { display: "grid", placeItems: "center", justifyContent: "center", "& b": { display: "none" } } : {}) }}><Link href="/" prefetch={false} aria-label="Início">{logo}</Link>{fixo ? botao : null}</Box><Itens novas={q.novas} ao={() => setA(false)} curto={c} /><Conta dono={q.dono} nome={q.nome} curto={c} /></>
   return <Box sx={{ display: { lg: "grid" }, gridTemplateColumns: { lg: `${W}px minmax(0,1fr)` }, minHeight: "100dvh" }}>
-    <Drawer variant="permanent" slotProps={{ paper: { component: "aside" } }} sx={{ display: { xs: "none", lg: "block" }, "& .MuiDrawer-paper": { width: W, overflowX: "hidden", position: "sticky", height: "100dvh", border: 0, borderRight: 1, borderColor: "divider", display: "flex", flexDirection: "column" } }}>{lado(curto)}</Drawer>
+    <Drawer variant="permanent" slotProps={{ paper: { component: "aside" } }} sx={{ display: { xs: "none", lg: "block" }, "& .MuiDrawer-paper": { width: W, overflowX: "hidden", position: "sticky", height: "100dvh", border: 0, borderRight: 1, borderColor: "divider", display: "flex", flexDirection: "column" } }}>{lado(curto, true)}</Drawer>
     <Drawer open={a} onClose={() => setA(false)} sx={{ display: { lg: "none" }, "& .MuiDrawer-paper": { width: L, display: "flex", flexDirection: "column" } }}>{lado(false)}</Drawer>
-    <Box sx={{ minWidth: 0 }}><AppBar position="sticky" sx={{ backdropFilter: "blur(8px)", bgcolor: "rgba(var(--mui-palette-background-defaultChannel) / 0.8)" }}><Toolbar sx={{ gap: 1, px: { xs: 1.5, sm: 3 } }}><Tooltip title={curto ? "Abrir o menu" : "Recolher o menu"}><IconButton edge="start" onClick={muda} aria-label={curto ? "Expandir o menu" : "Recolher o menu"} aria-expanded={!curto} sx={{ display: { xs: "none", lg: "inline-flex" } }}>{curto ? <ChevronRight /> : <ChevronLeft />}</IconButton></Tooltip><Suspense><Pesquisa /></Suspense><Tema /></Toolbar></AppBar><Box component="main" sx={{ maxWidth: 1536, mx: "auto", width: "100%", px: { xs: 2, sm: 3.5 }, pt: 2.5, pb: { xs: "calc(6.5rem + env(safe-area-inset-bottom))", lg: 8 } }}>{children}</Box><Rodape menu={() => setA(true)} novas={q.novas} /></Box></Box>
+    <Box sx={{ minWidth: 0 }}><AppBar position="sticky" sx={{ backdropFilter: "blur(8px)", bgcolor: "rgba(var(--mui-palette-background-defaultChannel) / 0.8)" }}><Toolbar sx={{ gap: 1, px: { xs: 1.5, sm: 3 } }}><Suspense><Andamento /><Pesquisa /></Suspense><Tema /></Toolbar></AppBar><Box component="main" sx={{ maxWidth: 1536, mx: "auto", width: "100%", px: { xs: 2, sm: 3.5 }, pt: 2.5, pb: { xs: "calc(6.5rem + env(safe-area-inset-bottom))", lg: 8 } }}>{children}</Box><Rodape menu={() => setA(true)} novas={q.novas} /></Box></Box>
 }

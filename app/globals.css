@@ -12,7 +12,9 @@
 /* O fogo: três chamas que tremem a ritmos diferentes, e o contorno que respira com elas. */
 .chama path{transform-origin:50% 92%;transform-box:fill-box}.chama .c1{animation:chama 1.5s ease-in-out infinite}.chama .c2{animation:chama 1.05s ease-in-out -.4s infinite}.chama .c3{animation:chama .8s ease-in-out -.2s infinite}
 @keyframes chama{0%,100%{transform:scale(1) skewX(0)}30%{transform:scale(.93,1.08) skewX(-4deg)}60%{transform:scale(1.05,.93) skewX(4deg)}80%{transform:scale(.96,1.05) skewX(-2deg)}}
-.arde{border-color:var(--fogo)!important;box-shadow:0 0 0 1px var(--fogo),0 6px 26px -8px color-mix(in srgb,var(--fogo),transparent 45%)}.selo-fogo{animation:brilho 1.9s ease-in-out infinite}@keyframes brilho{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--fogo),transparent 35%)}50%{box-shadow:0 0 14px 3px color-mix(in srgb,var(--fogo),transparent 40%)}}
+.arde{border-color:var(--fogo)!important;box-shadow:0 0 0 1px var(--fogo),0 6px 26px -8px color-mix(in srgb,var(--fogo),transparent 45%)}.selo-fogo{box-shadow:0 0 10px 1px color-mix(in srgb,var(--fogo),transparent 55%)}
+/* O que está fora do ecrã não se desenha. */
+.cartao{content-visibility:auto;contain-intrinsic-size:auto 640px}
 .cresce{border-color:var(--verde)!important;box-shadow:0 0 0 1px var(--verde)}
 .sem-barra{scrollbar-width:none}.sem-barra::-webkit-scrollbar{display:none}
 .aspecto{aspect-ratio:4/5}.chama-ico{animation:chama 1.2s ease-in-out infinite}

@@ -35,7 +35,7 @@ export async function metaOficial(p: Pedido) {
   return { ads, total: null, seguinte: (j.paging?.next ? j.paging.cursors?.after : null) as string | null }
 }
 let tk: { t: string; ate: number; de: string } | null = null
-async function tokenTikTok() {
+export async function tokenTikTok() {
   const k = await segredo("tiktok_key"), s = await segredo("tiktok_secret"); if (!k || !s) throw new Aviso("Falta ligar a conta do TikTok. Está em Ligações.", 412)
   if (tk && tk.ate > Date.now() && tk.de === k + s) return tk.t
   const r = await fetch("https://open.tiktokapis.com/v2/oauth/token/", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_key: k, client_secret: s, grant_type: "client_credentials" }), signal: AbortSignal.timeout(20_000) }).catch(() => null), j: any = await r?.json().catch(() => null)

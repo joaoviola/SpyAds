@@ -55,7 +55,7 @@ const FORCA = "forca(a.inicio, a.fim, a.ativo, a.versoes, a.total, cardinality(a
 const COLUNAS = `a.id, a.rede, a.anunciante_id, a.anunciante, a.perfil, a.texto, a.titulo, a.cta, a.link, a.dominio, a.plataformas, a.paises, a.inicio::text, a.fim::text, a.ativo, a.alcance, a.versoes, a.formato, a.media, a.links, a.biblioteca, a.categoria, a.origem, a.cobra, a.tela, a.pixels, a.mapeado is not null as mapeado, a.oferta, a.afiliado, a.detalhes, a.thumb is not null as tem_thumb,
   (case when a.ativo then current_date else coalesce(a.fim, current_date) end - a.inicio)::int as dias, (case when a.ativo then null else current_date - a.fim end)::int as parado, ${FORCA} as pontos, a.total, a.visto::text`
 
-export interface Filtro { q?: string; rede?: string; categoria?: string; paises?: string[]; estado?: string; formato?: string; dominio?: string; anunciante?: string; minDias?: number; maxDias?: number; minPontos?: number; minVersoes?: number; ordem?: string; ids?: string[]; pasta?: string; guardados?: boolean; vigia?: string; vistoDias?: number; unicos?: boolean; minTotal?: number; destino?: string; idioma?: string; site?: string; link?: string; multi?: boolean; tambem?: boolean; pixel?: string; tela?: string; minAlcance?: number; nivel?: string; plataforma?: string; semBloqueados?: boolean; pagina?: number; por?: number }
+export interface Filtro { q?: string; rede?: string; categoria?: string; paises?: string[]; estado?: string; formato?: string; dominio?: string; anunciante?: string; minDias?: number; maxDias?: number; minPontos?: number; minVersoes?: number; ordem?: string; ids?: string[]; pasta?: string; guardados?: boolean; vigia?: string; vistoDias?: number; unicos?: boolean; minTotal?: number; destino?: string; idioma?: string; site?: string; link?: string; multi?: boolean; tambem?: boolean; pixel?: string; tela?: string; minAlcance?: number; nivel?: string; plataforma?: string; semBloqueados?: boolean; tiktokLivre?: boolean; pagina?: number; por?: number }
 export const COLOCACOES: Record<string, string> = { facebook: "Facebook", instagram: "Instagram", threads: "Threads", audience_network: "Audience Network", marketplace: "Marketplace" }
 const eCasa = (l: string[]) => `(${l.map((d) => `a.dominio = '${d}' or a.dominio like '%.${d}'`).join(" or ")})`
 // Texto fixo, nunca vindo de fora.
@@ -66,13 +66,13 @@ const ORDEM: Record<string, string> = { forca: `${FORCA} desc, a.inicio desc nul
 const DROP = PLATAFORMAS.filter((x) => x.grupo === "drop" && !["shopee", "temu", "aliexpress"].includes(x.id)).map((x) => x.id)
 /** Só nesta rede. O Messenger e o Marketplace são do Facebook: não contam como outra. */
 const soEm = (r: string) => `a.plataformas <@ ${r === "facebook" ? "array['facebook','messenger','marketplace']" : `array['${r in COLOCACOES ? r : ""}']`}::text[]`
-/** Pesquisa na biblioteca própria. Tudo o que vem de fora entra como parâmetro. */
-export async function procurar(f: Filtro, conta = ""): Promise<{ ads: Ad[]; total: number }> {
+const naRede = (r: string, junto = false) => r === "tiktok" ? "a.rede = 'tiktok'" : r === "marketplace" ? "a.rede = 'meta' and ('marketplace' = any(a.plataformas) or a.link ~* 'facebook[.]com/marketplace')" : r in COLOCACOES ? `a.rede = 'meta' and '${r}' = any(a.plataformas)${junto ? "" : ` and ${soEm(r)}`}` : "true"
+function monta(f: Filtro, conta: string) {
   const p: unknown[] = [], onde: string[] = [], v = (x: unknown) => `$${p.push(x)}`
   for (const t of (f.q ?? "").split(/\s+/).filter(Boolean).slice(0, 8)) { const k = v(`%${t.replace(/[\\%_]/g, "\\$&")}%`); onde.push(`(a.texto ilike ${k} or a.titulo ilike ${k} or a.anunciante ilike ${k} or a.dominio ilike ${k} or a.link ilike ${k} or a.achado ilike ${k})`) }
-  if (f.rede === "tiktok") onde.push("a.rede = 'tiktok'"); else if (f.rede === "marketplace") onde.push("a.rede = 'meta' and ('marketplace' = any(a.plataformas) or a.link ~* 'facebook[.]com/marketplace')"); else if (f.rede && f.rede in COLOCACOES) onde.push(`a.rede = 'meta' and ${v(f.rede)} = any(a.plataformas)${f.tambem ? "" : ` and ${soEm(f.rede)}`}`)
+  if (f.rede) onde.push(naRede(f.rede, f.tambem))
   if (f.categoria === "dropshipping") onde.push(`(a.categoria = 'dropshipping' or (a.categoria in ('fisico', 'outro') and a.cobra && ${v(DROP)}::text[]))`); else if (f.categoria) onde.push(`a.categoria = ${v(f.categoria)}`)
-  if (f.paises?.length) onde.push(`a.paises && ${v(f.paises)}::text[]`)
+  if (f.paises?.length) onde.push(`(${f.tiktokLivre ? "a.rede = 'tiktok' or " : ""}a.paises && ${v(f.paises)}::text[])`)
   if (f.estado === "ativos") onde.push("a.ativo"); if (f.estado === "parados") onde.push("not a.ativo")
   if (f.formato) onde.push(`a.formato = ${v(f.formato)}`)
   if (f.dominio) { const d = f.dominio.toLowerCase().replace(/[\\%_]/g, "\\$&"); onde.push(`(a.dominio = ${v(f.dominio.toLowerCase())} or a.dominio like ${v(`%.${d}`)})`) }
@@ -97,11 +97,20 @@ export async function procurar(f: Filtro, conta = ""): Promise<{ ads: Ad[]; tota
   if (f.guardados) onde.push(`exists(select 1 from guardados g where g.ad = a.id and g.conta = ${v(conta)}${f.pasta ? ` and g.pasta = ${v(f.pasta)}` : ""})`)
   if (f.vigia) onde.push(`exists(select 1 from novidades n join vigias w on w.id = n.vigia where n.ad = a.id and n.vigia = ${v(f.vigia)} and w.conta = ${v(conta)})`)
   // Nas tendências, a mesma página com o mesmo texto aparece uma só vez.
-  if (f.unicos) onde.push(`not exists(select 1 from ads z where z.rede = a.rede and z.anunciante_id = a.anunciante_id and a.anunciante_id <> '' and a.texto <> '' and z.texto = a.texto and z.ativo and (z.versoes > a.versoes or (z.versoes = a.versoes and z.id < a.id))${f.paises?.length ? ` and z.paises && ${v(f.paises)}::text[]` : ""})`)
-  const w = onde.length ? `where ${onde.join(" and ")}` : "", por = Math.min(f.por ?? 24, 2000)
-  const total = (await q(`select count(*)::int as n ${VISTA} ${w}`, p))[0].n
-  const eu = v(conta), ads = await q<Ad>(`select ${COLUNAS}, exists(select 1 from guardados g where g.ad = a.id and g.conta = ${eu}) as guardado ${VISTA} ${w} order by ${ORDEM[f.ordem ?? "forca"] ?? ORDEM.forca}, a.id limit ${v(por)}::int offset ${v(Math.max(0, (f.pagina ?? 1) - 1) * por)}::int`, p)
-  return { ads, total }
+  if (f.unicos) onde.push(`not exists(select 1 from ads z where z.rede = a.rede and z.anunciante_id = a.anunciante_id and a.anunciante_id <> '' and coalesce(nullif(a.texto, ''), a.titulo) <> '' and coalesce(nullif(z.texto, ''), z.titulo) = coalesce(nullif(a.texto, ''), a.titulo) and z.ativo and (z.versoes > a.versoes or (z.versoes = a.versoes and z.id < a.id))${f.paises?.length && !f.tiktokLivre ? ` and z.paises && ${v(f.paises)}::text[]` : ""})`)
+  return { p, v, w: onde.length ? `where ${onde.join(" and ")}` : "" }
+}
+/** Quantos há em cada rede, com os mesmos filtros. Uma só pergunta à base, em vez de uma por rede. */
+export async function contarRedes(f: Filtro, conta: string, redes: string[]): Promise<{ so: Record<string, number>; junto: Record<string, number> }> {
+  const { p, w } = monta({ ...f, rede: "" }, conta), r = (await q(`select ${redes.flatMap((x, i) => [`count(*) filter (where ${naRede(x)})::int as s${i}`, `count(*) filter (where ${naRede(x, true)})::int as j${i}`]).join(", ")} ${VISTA} ${w}`, p))[0]
+  return { so: Object.fromEntries(redes.map((x, i) => [x, r[`s${i}`]])), junto: Object.fromEntries(redes.map((x, i) => [x, r[`j${i}`]])) }
+}
+/** Pesquisa na biblioteca própria. Tudo o que vem de fora entra como parâmetro. */
+export async function procurar(f: Filtro, conta = "", contado?: Promise<number>): Promise<{ ads: Ad[]; total: number }> {
+  const { p, v, w } = monta(f, conta), por = Math.min(f.por ?? 24, 2000), antes = [...p]
+  const soma = contado ?? q(`select count(*)::int as n ${VISTA} ${w}`, antes).then((r) => r[0].n as number)
+  const eu = v(conta), lista = q<Ad>(`select ${COLUNAS}, exists(select 1 from guardados g where g.ad = a.id and g.conta = ${eu}) as guardado ${VISTA} ${w} order by ${ORDEM[f.ordem ?? "forca"] ?? ORDEM.forca}, a.id limit ${v(por)}::int offset ${v(Math.max(0, (f.pagina ?? 1) - 1) * por)}::int`, p)
+  const [ads, total] = await Promise.all([lista, soma]); return { ads, total }
 }
 export const umAd = async (id: string, conta = "") => (await procurar({ ids: [id], por: 1 }, conta)).ads[0] as Ad | undefined
 /** Imagens parecidas: quantos dos 64 pontos da impressão digital são diferentes. */

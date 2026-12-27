@@ -2,7 +2,8 @@ import "server-only"
 import { uma, ligadas } from "./fontes"
 import { medir, miniaturas } from "./imagem"
 import { mapear } from "./mapear"
-import { ler, q } from "./db"
+import { fichas } from "./fontes/fichas"
+import { gravar, ler, q } from "./db"
 import { guardian } from "./guardiao/meu"
 import { PADRAO, UE } from "./regioes"
 
@@ -26,6 +27,14 @@ export async function tendencias(max: number) {
   await import("./db").then((d) => d.gravar("roda", n + feitas))
   return { feitas, novos: ids.length, ids, erro }
 }
+const TT: [string, string[]][] = [["PT", ["frete grátis", "curso", "promoção", "encomende"]], ["ES", ["envío gratis", "curso", "oferta", "descuento"]], ["IT", ["spedizione gratuita", "corso", "offerta", "sconto"]], ["FR", ["livraison gratuite", "formation", "promo", "offre"]], ["GB", ["free shipping", "course", "shop now", "discount"]], ["DE", ["kostenloser versand", "online kurs", "rabatt", "angebot"]], ["NL", ["gratis verzending", "cursus", "korting", "bestel nu"]], ["PL", ["darmowa dostawa", "kurs online", "promocja", "rabat"]]]
+/** O mesmo para o TikTok: um país e uma palavra de cada vez, na língua de lá. É grátis. */
+export async function rondaTikTok(max: number) {
+  if (!(await ligadas()).tiktok) return { feitas: 0, ids: [] as string[], erro: "" }
+  const n = await ler<number>("roda_tiktok", 0), ids: string[] = []; let feitas = 0, erro = ""
+  await Promise.all(Array.from({ length: max }, async (_, i) => { const [pais, t] = TT[(n + i) % TT.length]; try { ids.push(...(await uma("tiktok", { q: t[Math.floor((n + i) / TT.length) % t.length], pais, estado: "ativos" })).ids); feitas++ } catch (e) { erro = (e as Error).message } }))
+  if (feitas) await gravar("roda_tiktok", n + max); return { feitas, ids: [...new Set(ids)], erro }
+}
 export async function verVigias(max: number, conta = "") {
   const vs = await q("select v.* from vigias v join contas c on c.id = v.conta where c.ativa and ($2 = '' or v.conta = $2) order by visto asc nulls first limit $1", [max, conta]); let novos = 0; const ids: string[] = []
   for (const v of vs) {
@@ -39,13 +48,14 @@ export async function verVigias(max: number, conta = "") {
 }
 /** Uma vez por dia. */
 export async function diaria() {
-  const plano = await ler<number>("automaticas", 6), v = await verVigias(Math.ceil(plano / 2)), t = await tendencias(plano)
+  const plano = await ler<number>("automaticas", 6), v = await verVigias(Math.ceil(plano / 2)), t = await tendencias(plano), k = await rondaTikTok(4), k2 = k.feitas ? await rondaTikTok(4) : k
+  for (let i = 0; i < 5; i++) if (!(await fichas(null, 48, 20_000).catch(() => ({ feitas: 0 }))).feitas) break
   await miniaturas([...new Set([...(t.ids ?? []), ...v.ids])], 90)
   await medir(400); await mapear(24).catch(() => 0)
   await q("delete from sessoes where expira < now()"); await q("delete from convites where expira < now()"); await q("delete from pedidos where expira < now()"); await q("delete from tentativas where ate < now()"); await q("delete from partilhas where expira < now()"); await q("delete from pesquisas where em < now() - interval '2 days'"); await q("delete from inspecoes where em < now() - interval '30 days'"); await q("delete from gastos where dia < current_date - 90")
   // Um anúncio que ninguém guardou e não se vê há 120 dias sai, para a base gratuita não encher.
   await q("delete from ads where visto < now() - interval '120 days' and not exists (select 1 from guardados g where g.ad = ads.id) and not exists (select 1 from novidades n where n.ad = ads.id) and not exists (select 1 from partilhas p where p.ad = ads.id)")
   await guardian.sweep()
-  const r = { em: new Date().toISOString(), pesquisas: t.feitas + v.vistas, anuncios: t.novos, vigias: v.novos, erro: t.erro || null }
+  const r = { em: new Date().toISOString(), pesquisas: t.feitas + v.vistas + k.feitas + k2.feitas, anuncios: t.novos + new Set([...k.ids, ...k2.ids]).size, vigias: v.novos, erro: k.feitas ? k.erro || null : t.erro || null }
   await import("./db").then((d) => d.gravar("ultima_ronda", r)); return r
 }
