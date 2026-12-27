@@ -4,7 +4,7 @@ import { guardarSegredo, segredo } from "../cofre"
 import { q } from "../db"
 import { Aviso } from "../aviso"
 import { TIKTOK_OFICIAL, UE } from "../regioes"
-import { explicar, perguntarTikTok } from "./tiktok"
+import { datasTikTok, explicar, perguntarTikTok } from "./tiktok"
 import type { Novo } from "../ads"
 import type { Pedido } from "./mundial"
 
@@ -45,8 +45,8 @@ async function tokenTikTok() {
 const ymd = (d: Date) => d.toISOString().slice(0, 10).replace(/-/g, ""), dmy = (s?: string) => (s && /^\d{8}$/.test(s) ? `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6)}` : null)
 export async function tiktokOficial(p: Pedido) {
   if (p.pais && !TIKTOK_OFICIAL.includes(p.pais)) return { ads: [], total: 0, seguinte: null }
-  const dia = (n: number) => ymd(new Date(Date.now() - n * 86400_000)), pedida = p.desde ? p.desde.replace(/-/g, "") : "", min = pedida > dia(360) ? pedida : dia(360)
-  const f = { min, max: dia(0), curto: dia(90), pais: p.pais || undefined, estado: p.estado === "todos" ? undefined : p.estado === "parados" ? "INACTIVE" as const : "ACTIVE" as const, tipo: p.formato === "video" ? "VIDEO" as const : p.formato === "imagem" ? "IMAGES" as const : undefined, termo: p.q ? p.q.replace(/"/g, "").slice(0, 50) : undefined, seguinte: p.seguinte || undefined }
+  const dia = (n: number) => ymd(new Date(Date.now() - n * 86400_000)), pedida = p.desde ? p.desde.replace(/-/g, "") : "", { min, max, curto, maxCurto } = datasTikTok(pedida, dia)
+  const f = { min, max, curto, maxCurto, pais: p.pais || undefined, estado: p.estado === "todos" ? undefined : p.estado === "parados" ? "INACTIVE" as const : "ACTIVE" as const, tipo: p.formato === "video" ? "VIDEO" as const : p.formato === "imagem" ? "IMAGES" as const : undefined, termo: p.q ? p.q.replace(/"/g, "").slice(0, 50) : undefined, seguinte: p.seguinte || undefined }
   let r = await perguntarTikTok(await tokenTikTok(), f)
   if (r.falha?.codigo === "access_token_invalid") { tk = null; r = await perguntarTikTok(await tokenTikTok(), f) }
   if (r.falha) { console.warn("tiktok", r.falha.codigo, r.falha.http, r.falha.registo); throw new Aviso(explicar(r.falha), 502) }
