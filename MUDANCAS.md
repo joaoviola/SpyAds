@@ -19,13 +19,21 @@
 - O funil segue botões e não ficheiros: página de venda, pagamento, upsell, downsell e obrigado.
 - Escrever "digistore" ou "lovable" na pesquisa abre o filtro certo.
 
+**Páginas públicas**
+- Termos de serviço e eliminação de dados, pedidas pela Meta para publicar a aplicação.
+
 **Minerador**
 - Escolhe-se o nicho, o país e a plataforma de venda. Vai às redes palavra a palavra, segue os funis e ordena as ofertas por seis sinais, todos à vista. Continua sozinho em segundo plano.
+- A página abre já com ofertas mineradas, por nicho, região e rede. Cada cartão diz quantos anúncios e criativos o anunciante tem na biblioteca e se continua a investir.
+- **Mesma oferta** também se filtra por país e região.
 
 **Facebook e Instagram**
 - O criativo verdadeiro (vídeo ou imagem) vem do endereço que a própria API dá para ver cada anúncio.
 - Pergunta-se à Meta e ao TikTok por qualquer país. Antes, o sistema só perguntava pelos da Europa.
 - Cada cartão diz, logo por baixo da imagem, quantas vezes o anúncio está a rodar e com quantos criativos ou textos. Um clique abre as variações.
+- A fotografia de perfil verdadeira da página, em vez da inicial do nome. Quando a rede não a dá, aparece só o nome.
+- Cada cartão mostra a categoria e as palavras que o encontraram.
+- O separador Marketplace só aparece quando há anúncios de lá: a Meta não diz, pela API, que anúncios passam no Marketplace.
 - Baixar existe em todos os anúncios.
 - O alcance aparece tal como a rede o publica, sem "ou mais".
 - A Meta aprovou a conta: a recolha automática traz agora também anúncios do Facebook e do Instagram vistos na Europa e no Reino Unido, com os países e as idades de quem os viu.

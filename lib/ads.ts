@@ -18,7 +18,7 @@ export interface Detalhes extends Medidas { comentarios?: number | null; partilh
 export interface Ad {
   id: string; rede: "meta" | "tiktok"; anunciante_id: string; anunciante: string; perfil: string; texto: string; titulo: string; cta: string; link: string; dominio: string; plataformas: string[]; paises: string[]
   inicio: string | null; fim: string | null; ativo: boolean; alcance: number | null; versoes: number; criativos: number; textos: number; formato: string; media: Media[]; links: string[]; biblioteca: string; categoria: Categoria; origem: string; oferta: string; afiliado: boolean; detalhes: Partial<Detalhes>; cobra: string[]; pixels: string[]; tela: string; mapeado: boolean; nota: number
-  tem_thumb: boolean; capa_pagina: boolean; classe_max: number; ativo_em: string | null; criado: string; dias: number | null; parado: number | null; pontos: number; total: number | null; guardado: boolean; visto: string
+  tem_thumb: boolean; tem_foto: boolean; palavras: string[] | null; classe_max: number; ativo_em: string | null; criado: string; dias: number | null; parado: number | null; pontos: number; total: number | null; guardado: boolean; visto: string
 }
 const corta = (s: unknown, n: number) => String(s ?? "").replace(/\u0000/g, "").trim().slice(0, n)
 const dia = (s: unknown) => { const m = /^(\d{4}-\d{2}-\d{2})/.exec(String(s ?? "")); return m && !Number.isNaN(Date.parse(m[1])) ? m[1] : null }
@@ -73,14 +73,14 @@ export async function juntar(lista: Novo[]): Promise<string[]> {
 }
 
 // Quantos anúncios ativos tem a página: o número da rede, ou, sem ele, os que já vimos.
-const VISTA = `from (select ads.*, coalesce(d.total, (select count(*)::int from ads x where x.rede = ads.rede and x.anunciante_id = ads.anunciante_id and x.ativo and x.anunciante_id <> '')) as total from ads left join anunciantes d on d.rede = ads.rede and d.id = ads.anunciante_id) a`
+const VISTA = `from (select ads.*, coalesce(d.total, (select count(*)::int from ads x where x.rede = ads.rede and x.anunciante_id = ads.anunciante_id and x.ativo and x.anunciante_id <> '')) as total, d.foto is not null as tem_foto from ads left join anunciantes d on d.rede = ads.rede and d.id = ads.anunciante_id) a`
 // Conta até ao último dia em que se confirmou que estava no ar. Um anúncio que deixámos de ver não continua a somar dias.
 const FIM = "(case when a.ativo and coalesce(a.ativo_em, a.visto::date) >= current_date - 3 then current_date when a.ativo then coalesce(a.ativo_em, a.visto::date) else coalesce(a.fim, a.ativo_em, a.visto::date) end)"
 const DIAS = `greatest(0, ${FIM} - a.inicio)`
 const CLASSE = `(case when a.inicio is null then 0 ${CLASSES.slice(0, 5).map((c, i) => `when ${DIAS} <= ${c.max} then ${i + 1}`).join(" ")} else 6 end)`
 /** Os que interessam ver primeiro: Promissor para cima, ou nos 50% com mais cliques segundo o TikTok. */
 const FORTES = `(${CLASSE} >= 3 or a.nota >= 56)`
-const COLUNAS = `a.id, a.rede, a.anunciante_id, a.anunciante, a.perfil, a.texto, a.titulo, a.cta, a.link, a.dominio, a.plataformas, a.paises, a.inicio::text, a.fim::text, a.ativo, a.alcance, greatest(a.versoes, a.variacoes, 1) as versoes, a.criativos, a.textos, a.formato, a.media, a.links, a.biblioteca, a.categoria, a.origem, a.cobra, a.tela, a.pixels, a.mapeado is not null as mapeado, a.oferta, a.afiliado, a.detalhes, a.nota, a.thumb is not null as tem_thumb, a.capa_pagina,
+const COLUNAS = `a.id, a.rede, a.anunciante_id, a.anunciante, a.perfil, a.texto, a.titulo, a.cta, a.link, a.dominio, a.plataformas, a.paises, a.inicio::text, a.fim::text, a.ativo, a.alcance, greatest(a.versoes, a.variacoes, 1) as versoes, a.criativos, a.textos, a.formato, a.media, a.links, a.biblioteca, a.categoria, a.origem, a.cobra, a.tela, a.pixels, a.mapeado is not null as mapeado, a.oferta, a.afiliado, a.detalhes, a.nota, a.thumb is not null as tem_thumb, a.tem_foto, (select array_agg(k order by k) from (select distinct trim(k) as k from unnest(string_to_array(a.achado, '|')) k where trim(k) <> '' limit 4) z) as palavras,
   (case when a.inicio is null then null else ${DIAS} end)::int as dias, (case when a.ativo then null else current_date - a.fim end)::int as parado, ${CLASSE} as pontos, greatest(a.classe_max, ${CLASSE}) as classe_max, a.ativo_em::text, a.criado::date::text as criado, a.total, a.visto::text`
 
 export interface Filtro { palavras?: string[]; q?: string; rede?: string; categoria?: string; paises?: string[]; estado?: string; formato?: string; dominio?: string; anunciante?: string; minDias?: number; maxDias?: number; minPontos?: number; minVersoes?: number; ordem?: string; ids?: string[]; pasta?: string; guardados?: boolean; vigia?: string; vistoDias?: number; unicos?: boolean; minTotal?: number; destino?: string; idioma?: string; site?: string; link?: string; multi?: boolean; tambem?: boolean; pixel?: string; tela?: string; minAlcance?: number; nivel?: string; plataforma?: string; semBloqueados?: boolean; pagina?: number; por?: number }
@@ -143,6 +143,10 @@ export async function contarPor(f: Filtro, conta: string, d: keyof typeof DIMENS
   // O filtro por site e por casa de venda conta também os passos do funil: os números daqui contam da mesma maneira.
   if (d !== "dominio" && d !== "plataforma") return l
   const c = await contarVenda(f, conta, d === "dominio" ? { sites: l.map((x) => x.k) } : { casas: l.map((x) => x.k) }); return l.map((x) => ({ ...x, n: c[x.k] ?? x.n })).sort((a, b) => b.n - a.n)
+}
+/** Quantos anúncios há em cada nicho, com os outros filtros. */
+export async function contarNichos(f: Filtro, conta: string, l: { id: string; palavras: string[] }[]): Promise<Record<string, number>> {
+  const { p, v, w, chave } = monta({ ...f, palavras: undefined }, conta), r = (await q(`select ${l.map((x, i) => { const k = v(x.palavras.map((t) => `%${t.replace(/[\\%_]/g, "\\$&")}%`)); return `count(distinct ${chave}) filter (where a.texto ilike any(${k}::text[]) or a.titulo ilike any(${k}::text[]) or a.achado ilike any(${k}::text[]))::int as n${i}` }).join(", ")} ${VISTA} ${w}`, p))[0]; return Object.fromEntries(l.map((x, i) => [x.id, r[`n${i}`] as number]))
 }
 /** Quantos anúncios há em cada casa de venda ou em cada site, com os outros filtros. A mesma regra da lista. */
 export async function contarVenda(f: Filtro, conta: string, o: { casas?: string[]; sites?: string[] }): Promise<Record<string, number>> {

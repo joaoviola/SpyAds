@@ -1,5 +1,5 @@
 import { GUARDIAO_SQL } from "./guardiao/esquema"
-export const VERSAO = "16"
+export const VERSAO = "17"
 /** Pode correr-se quantas vezes for preciso. */
 export const SQL = `
 create table if not exists definicoes (nome text primary key, valor jsonb not null);
@@ -62,6 +62,7 @@ create index if not exists ads_visto on ads (visto desc);
 create table if not exists anunciantes (rede text not null, id text not null, nome text not null default '', total int, em timestamptz not null default now(), primary key (rede, id));
 create table if not exists historico (ad text not null references ads(id) on delete cascade, dia date not null default current_date, ativo boolean not null, versoes int, alcance int, primary key (ad, dia));
 alter table historico add column if not exists classe smallint;
+alter table anunciantes add column if not exists foto bytea;
 create table if not exists pastas (id text primary key, conta text not null references contas(id) on delete cascade, nome text not null, em timestamptz not null default now());
 create table if not exists guardados (conta text not null references contas(id) on delete cascade, ad text not null references ads(id) on delete cascade, pasta text references pastas(id) on delete set null, nota text not null default '', em timestamptz not null default now(), primary key (conta, ad));
 create table if not exists vigias (id text primary key, conta text not null references contas(id) on delete cascade, tipo text not null check (tipo in ('anunciante','termo','dominio')), rede text not null default 'meta', valor text not null, nome text not null, pais text not null default 'ALL', em timestamptz not null default now(), visto timestamptz, erro text);
