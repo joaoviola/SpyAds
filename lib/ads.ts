@@ -199,7 +199,7 @@ export async function contarRedes(f: Filtro, conta: string, redes: string[]): Pr
 /** Com uma pesquisa, sobe primeiro a página com esse nome, depois quem tem a frase no título. Na pesquisa ampla, quem tem mais palavras. */
 function perto(f: Filtro, v: (x: unknown) => string) {
   // Ao abrir: vencedores que vendem alguma coisa, nas línguas que se leem por cá. O resto continua na lista, mais abaixo.
-  if (f.montra) return `(${CLASSE} >= 5 or a.nota >= 68) desc, (case when a.cobra <> '{}' then 2 else 0 end + case when a.categoria <> 'outro' then 2 else 0 end + case when a.idioma in ('pt', 'en', 'es') then 3 else 0 end) desc, `
+  if (f.montra) return `(${CLASSE} >= 5 or a.nota >= 68) desc, (case when a.cobra <> '{}' then 2 else 0 end + case when a.categoria <> 'outro' then 2 else 0 end + case when a.idioma in ('pt', 'en', 'es') then 3 else 0 end) desc, a.alcance desc nulls last, `
   const ps = palavrasDoTexto(f.q ?? ""); if (!ps.length || (f.ordem && f.ordem !== "forca")) return ""
   const t = (c: string) => `translate(lower(${c}), '${DE}', '${PARA}')`, k = v(frase(f.q!)); return `(${t("a.anunciante")} = ${v(plano(f.q!.trim()))}) desc, ${f.modo === "ampla" ? `(${raras(ps).map((p) => `(a.busca ~ ${v(frase(p))})::int`).join(" + ")}) desc, ` : ""}(${t("a.anunciante")} ~ ${k} or ${t("a.titulo")} ~ ${k}) desc, `
 }

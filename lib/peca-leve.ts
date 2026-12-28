@@ -10,3 +10,5 @@ export function lerPeca(html: string): Leve | null {
   const grandes = so(todas("original_image_url")), imagens = grandes.length ? grandes : so(todas("resized_image_url")); if (!videos.length && !imagens.length) return null
   return { foto: so(todas("page_profile_picture_url"))[0] ?? "", videos, imagens, links: so(todas("link_url")).slice(0, 12), texto: "" }
 }
+/** Só os nomes dos campos que levam a imagens, nunca os endereços: serve para perceber quando a Meta muda a página. */
+export const formaDe = (html: string) => { const h = html.replace(/\\"/g, '"'), k = [...new Set([...h.matchAll(/"([a-zA-Z_]{2,40})"\s*:\s*(?:\{\s*"uri"\s*:\s*)?"https?:[^"]{0,40}fbcdn/g)].map((m) => m[1]))].slice(0, 14); return `${Math.round(html.length / 1000)} mil letras, ${(html.match(/<img/g) ?? []).length} imagens, ${(html.match(/<video/g) ?? []).length} vídeos, ${(h.match(/fbcdn/g) ?? []).length} endereços, campos: ${k.join(", ") || "nenhum"}` }

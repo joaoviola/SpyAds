@@ -35,7 +35,7 @@ async function prender(pg: Page, fs: Ficheiros, comum?: Map<string, Awaited<Retu
     } catch { await r.abort().catch(() => {}) }
   })
 }
-const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Farejo/1.0", UAM = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Mobile Safari/537.36 Farejo/1.0"
+export const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Farejo/1.0", UAM = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Mobile Safari/537.36 Farejo/1.0"
 export async function lerPaginaViva(url: string, telemovel = false): Promise<{ lida: Lida; ficheiros: Ficheiros }> {
   const b = await abrir().catch((e) => { console.error("navegador", semChaves((e as Error).message)); throw new Aviso("O navegador interno não arrancou. Use a extensão: abra a página e carregue em Modelar esta página.", 503) }), prazo = setTimeout(() => b.close().catch(() => {}), 75_000), fs: Ficheiros = new Map()
   try {
