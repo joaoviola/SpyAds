@@ -2,7 +2,7 @@
 # Não leva nem recebe dados nem chaves: o próprio site decide quando pode voltar a recolher.
 name: Recolher anúncios
 on:
-  schedule: [{ cron: "*/10 * * * *" }]
+  schedule: [{ cron: "4,14,24,34,44,54 * * * *" }]
   workflow_dispatch:
 permissions: {}
 jobs:
