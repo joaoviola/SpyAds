@@ -28,7 +28,7 @@ const hex = (c: string) => { const m = /rgba?\((\d+), ?(\d+), ?(\d+)(?:, ?([\d.]
 /** As peças grandes da página, para a lista das secções: desce enquanto houver só uma caixa a envolver tudo. */
 function secoes(b: HTMLElement): HTMLElement[] { let r = b; for (let i = 0; i < 8; i++) { const f = [...r.children].filter((x) => (x as HTMLElement).offsetHeight > 8) as HTMLElement[]; if (f.length !== 1 || !f[0].children.length) return f.length ? f : [r]; r = f[0] } return [r] }
 type Caixa = { x: number; y: number; w: number; h: number }
-export interface PorTrocar { imagens: number; marca: number; nome: string; provas: number; ligacoes: number }
+interface PorTrocar { imagens: number; marca: number; nome: string; provas: number; ligacoes: number }
 
 export function Editor({ id, nome: n0, origem, doc, modelado: mo }: { id: string; nome: string; origem: string; doc: string; modelado: boolean }) {
   const quadro = useRef<HTMLIFrameElement>(null), palco = useRef<HTMLDivElement>(null), sel = useRef<HTMLElement | null>(null), hist = useRef<string[]>([]), pos = useRef(0), suja = useRef(false), rel = useRef<ReturnType<typeof setTimeout>>(undefined), aGuardar = useRef(false)

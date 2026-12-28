@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks"
 /** O que se passou numa recolha, anotado por baixo de todos os pedidos que ela faz. */
-export interface Medida { http: number | null; pedidas: number; recebidas: number; tentativas: number; erros: string[] }
+interface Medida { http: number | null; pedidas: number; recebidas: number; tentativas: number; erros: string[] }
 export const novaMedida = (): Medida => ({ http: null, pedidas: 0, recebidas: 0, tentativas: 0, erros: [] })
 export const medida = new AsyncLocalStorage<Medida>()
 const PASSAGEIRO = new Set([408, 425, 429, 500, 502, 503, 504, 520, 522, 524])
@@ -17,7 +17,7 @@ export class Disjuntor {
   mal(espera = 0, agora = Date.now()) { this.falhas++; if (espera || this.falhas >= this.max) { this.ate = agora + Math.min(10 * 60_000, Math.max(espera, this.pausa)); this.falhas = 0 } }
 }
 const disjuntores = new Map<string, Disjuntor>(), de = (f: string) => disjuntores.get(f) ?? disjuntores.set(f, new Disjuntor()).get(f)!
-export interface Opcoes { tentativas?: number; tempo?: number; prazo?: number; base?: number; dorme?: (ms: number) => Promise<unknown>; fetch?: typeof fetch; disjuntor?: Disjuntor }
+interface Opcoes { tentativas?: number; tempo?: number; prazo?: number; base?: number; dorme?: (ms: number) => Promise<unknown>; fetch?: typeof fetch; disjuntor?: Disjuntor }
 /** Um fetch que insiste quando vale a pena: rede em baixo, resposta lenta, 429 e 5xx. Um 4xx é uma resposta, não se repete. Só serve para ler. */
 export function insistir(fonte: string, o: Opcoes = {}): typeof fetch {
   const { tentativas = 3, tempo = 16_000, prazo = 30_000, base = 400, dorme = (ms) => new Promise((r) => setTimeout(r, ms)) } = o, d = o.disjuntor ?? de(fonte)

@@ -4,17 +4,17 @@ import { q } from "./db"
 import { percurso, type Destino } from "./links"
 import { ALUGADAS } from "./oferta"
 /** De que casas de pagamento, afiliados ou quiz é um endereço. */
-export const casasDe = (urls: string[]) => { const ds = urls.map(dominioDe).filter(Boolean); return PLATAFORMAS.filter((p) => p.dominios.some((c) => ds.some((d) => d === c || d.endsWith("." + c)))).map((p) => p.id) }
+const casasDe = (urls: string[]) => { const ds = urls.map(dominioDe).filter(Boolean); return PLATAFORMAS.filter((p) => p.dominios.some((c) => ds.some((d) => d === c || d.endsWith("." + c)))).map((p) => p.id) }
 /** O anúncio da própria Shopify não é o de uma loja feita na Shopify. */
 const PROPRIA = /(^|\.)(shopify|vercel|wix|webflow|framer|netlify|systeme|clickfunnels|typeform)\.(com|io)$|(^|\.)lovable\.dev$/i
-export const casasDoFunil = (ds: Destino[]) => [...new Set(ds.filter((d) => !PROPRIA.test(d.dominio)).flatMap((d) => [...casasDe([...d.entradas, ...d.passos.map((x) => x.url), d.fim, ...d.funil.map((x) => x.url)]), ...(d.casas ?? []), ...d.funil.flatMap((x) => x.casas ?? [])]))]
+const casasDoFunil = (ds: Destino[]) => [...new Set(ds.filter((d) => !PROPRIA.test(d.dominio)).flatMap((d) => [...casasDe([...d.entradas, ...d.passos.map((x) => x.url), d.fim, ...d.funil.map((x) => x.url)]), ...(d.casas ?? []), ...d.funil.flatMap((x) => x.casas ?? [])]))]
 /** Fica escrito em todos os anúncios que levam à mesma oferta. */
 /** O pixel é a impressão digital do vendedor. Nas casas alugadas (Hotmart, Kiwify…) o que lá está pode ser da própria casa: não conta. */
-export const pixelsDe = (ds: Destino[]) => [...new Set(ds.filter((d) => !d.erro && !ALUGADAS.test(d.dominio)).flatMap((d) => d.pixels))].slice(0, 12)
+const pixelsDe = (ds: Destino[]) => [...new Set(ds.filter((d) => !d.erro && !ALUGADAS.test(d.dominio)).flatMap((d) => d.pixels))].slice(0, 12)
 /** Todos os sites por onde o cliente passa, e com que foram feitos: um site próprio feito no Lovable ou na Shopify também conta como tal. */
-export const sitesDe = (ds: Destino[]) => [...new Set(ds.filter((d) => !d.erro).flatMap((d) => [d.dominio, ...d.passos.map((x) => dominioDe(x.url)), ...d.funil.map((x) => x.dominio), ...d.mapa.map(dominioDe)]).filter(Boolean))].slice(0, 20)
-export const feitoCom = (ds: Destino[]) => [...new Set(ds.filter((d) => !d.erro && !PROPRIA.test(d.dominio)).flatMap((d) => d.tecnologia))].slice(0, 12)
-export const apontar = (ids: string[], ds: Destino[]) => q("update ads set cobra = $2, pixels = $3, sites = $4, feito = $5, mapeado = now() where id = any($1) or (oferta <> '' and oferta in (select oferta from ads where id = any($1)))", [ids, casasDoFunil(ds), pixelsDe(ds), sitesDe(ds), feitoCom(ds)])
+const sitesDe = (ds: Destino[]) => [...new Set(ds.filter((d) => !d.erro).flatMap((d) => [d.dominio, ...d.passos.map((x) => dominioDe(x.url)), ...d.funil.map((x) => x.dominio), ...d.mapa.map(dominioDe)]).filter(Boolean))].slice(0, 20)
+const feitoCom = (ds: Destino[]) => [...new Set(ds.filter((d) => !d.erro && !PROPRIA.test(d.dominio)).flatMap((d) => d.tecnologia))].slice(0, 12)
+export const apontar = (ids: string[], ds: Destino[]) => q("update ads set cobra = (select coalesce(array_agg(distinct z), '{}') from unnest(cobra || $2::text[]) z), pixels = $3, sites = (select coalesce(array_agg(distinct z), '{}') from unnest(sites || $4::text[]) z), feito = $5, mapeado = now() where id = any($1) or (oferta <> '' and oferta in (select oferta from ads where id = any($1)))", [ids, casasDoFunil(ds), pixelsDe(ds), sitesDe(ds), feitoCom(ds)])
 const POR = "a.ativo and (a.link <> '' or a.dominio <> '') and (a.mapeado is null or a.mapeado < now() - interval '10 days') and a.dominio !~* '(^|[.])(wa[.]me|whatsapp[.]com|m[.]me|t[.]me|play[.]google[.]com|apps[.]apple[.]com)$'"
 export const porMapear = async () => (await q(`select count(distinct coalesce(nullif(a.oferta, ''), a.id))::int as n from ads a where ${POR}`))[0].n as number
 /** Segue os funis que ainda não se viram, dos anúncios mais duplicados para os menos. Não gasta pesquisas pagas: abre as páginas como um cliente faria. */

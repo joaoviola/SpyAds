@@ -1,7 +1,7 @@
 import type { Ad } from "./ads"
 import { nivel } from "./classes"
 const ANGULOS: [string, RegExp][] = [["Dor ou problema", /\b(cansad[oa]|sofr|dor(es)?|problema|dificuldade|tired|struggl|pain|harto|chega de|cansou)\b/i], ["Curiosidade", /\b(segredo|descubr|descobr|ningu[ée]m|secret|nobody|sab[ií]as|você sabia|this is why|o truque)\b/i], ["Prova social", /(\d[\d.,]*\s?(mil|k|milh)?\+?\s?(clientes|alunos|pessoas|customers|reviews|avalia)|testemunh|depoiment|5 estrelas|★|⭐)/i], ["Urgência", /\b([úu]ltim[oa]s?|s[óo] hoje|hoje|limitad[oa]|acaba|corre|today only|last chance|limited|hurry)\b/i], ["Poupança ou desconto", /(\d{1,2}\s?%|desconto|promo[çc]|oferta|gr[áa]tis|free|sale|rebaja|gratis)/i], ["Garantia e confiança", /\b(garantia|devolu|reembolso|guarantee|refund|seguro|original|certificad)\b/i], ["Pagamento na entrega", /(pagamento na entrega|pague (ao|quando) receber|no acto da entrega|cash on delivery|\bCOD\b|contra ?entrega)/i], ["Transformação", /\b(antes e depois|em \d+ (dias|semanas)|resultado|transform|before and after|in \d+ days)\b/i], ["Novidade", /\b(novo|nova|lan[çc]amento|chegou|new|nuevo|finalmente)\b/i]]
-export const gancho = (t: string) => { const l = t.replace(/\s+/g, " ").trim(); return (/^.{12,}?[.!?…:](?=\s|$)/.exec(l)?.[0] ?? l).slice(0, 180) }
+const gancho = (t: string) => { const l = t.replace(/\s+/g, " ").trim(); return (/^.{12,}?[.!?…:](?=\s|$)/.exec(l)?.[0] ?? l).slice(0, 180) }
 export function analisar(a: Ad) {
   const t = `${a.texto}\n${a.titulo}`, angulos = ANGULOS.filter((x) => x[1].test(t)).map((x) => x[0]), precos = [...new Set([...t.matchAll(/(?:R\$|US\$|\$|€|£|Kz)\s?\d[\d.,]*|\d[\d.,]*\s?(?:Kz|€|MT)\b/gi)].map((m) => m[0].trim()))].slice(0, 4), dicas: string[] = []
   const d = a.dias ?? 0
@@ -35,7 +35,7 @@ export function porque(a: Ad): { bom: boolean; t: string }[] {
 }
 
 const NREDE: Record<string, string> = { facebook: "Facebook", instagram: "Instagram", messenger: "Messenger", threads: "Threads", audience_network: "Audience Network", marketplace: "Marketplace", tiktok: "TikTok" }
-export interface Linha { t: string; v: string; nota?: string; falta?: boolean }
+interface Linha { t: string; v: string; nota?: string; falta?: boolean }
 /** A estratégia do concorrente, linha a linha, como um professor a explicaria. O que a rede não publica diz-se que não se sabe. */
 export function estrategia(a: Ad, casas: string[], loja: string): { linhas: Linha[]; seu: string[] } {
   const x = analisar(a), d = a.detalhes, eu = !!d.em, redes = a.plataformas.map((r) => NREDE[r] ?? r), idades = d.faixas || "", mulheres = (d.idades ?? []).reduce((s, i) => s + i[1], 0), homens = (d.idades ?? []).reduce((s, i) => s + i[2], 0), topo = [...(d.idades ?? [])].sort((p, q) => q[1] + q[2] - p[1] - p[2])[0], quem = mulheres + homens ? `${Math.round((Math.max(mulheres, homens) / (mulheres + homens)) * 100)}% de quem viu são ${mulheres >= homens ? "mulheres" : "homens"}` : ""

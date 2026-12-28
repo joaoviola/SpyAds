@@ -8,17 +8,20 @@ import { volta, type Mina } from "./minas"
 import { fichas } from "./fontes/fichas"
 import { gravar, ler, q } from "./db"
 import { guardian } from "./guardiao/meu"
-import { PADRAO, UE } from "./regioes"
+import { PADRAO } from "./regioes"
+import { avisarMinas, avisarVigias } from "./avisos"
+import { NICHOS } from "./nichos"
+import { PLATAFORMAS } from "./classificar"
 
 const PT = ["AO", "BR", "MZ", "PT", "CV", "GW", "ST", "TL"], ES = ["ES", "MX", "AR", "CL", "CO", "PE", "UY", "PY", "BO", "EC", "VE", "CR", "PA", "DO", "GT"]
 /** O que se pergunta sozinho, por categoria. Roda todos os dias, para encher as tendências sem gastar o plano. */
-export const TERMOS: Record<"pt" | "es" | "en", string[]> = {
+const TERMOS: Record<"pt" | "es" | "en", string[]> = {
   pt: ["entrega grátis", "pagamento na entrega", "curso online", "ebook", "baixar aplicativo", "jogo grátis", "compre agora", "oferta limitada", "agende agora", "importação"],
   es: ["envío gratis", "pago contra entrega", "curso online", "ebook", "descargar app", "juego gratis", "compra ahora", "oferta limitada"],
   en: ["free shipping", "cash on delivery", "online course", "ebook", "download app", "play now", "shop now", "limited offer"],
 }
 const lingua = (p: string): "pt" | "es" | "en" => (PT.includes(p) ? "pt" : ES.includes(p) ? "es" : "en")
-export async function tendencias(max: number) {
+async function tendencias(max: number) {
   const L = await ligadas(); if (!L.mundial && !L.meta) return { feitas: 0, novos: 0, erro: "Sem fonte ligada" }
   let paises = await ler<string[]>("paises_locais", PADRAO); const extra = await ler<string[]>("paises_extra", ["US"]); paises = [...paises, ...extra]; if (!paises.length) paises = ["PT"]
   const n = await ler<number>("roda", 0), desde = new Date(Date.now() - 7 * 86400_000).toISOString().slice(0, 10), ids: string[] = []; let feitas = 0, erro = ""
@@ -50,35 +53,52 @@ export async function reabastecer() {
   const r = await q("insert into tentativas values ('reabastecer', 1, now() + interval '2 hours') on conflict (chave) do update set n = 1, ate = excluded.ate where tentativas.ate < now() returning n"); if (!r.length) return
   const k = await rondaTikTok(TT.length); await fichas(k.ids, 200, 90_000); await miniaturas(k.ids, 80)
 }
-/** Uma volta pequena, no máximo de quatro em quatro minutos: páginas seguintes das pesquisas que ficaram a meio, uma pesquisa nova, fichas, funis e capas. É assim que a biblioteca cresce sem ninguém esperar. */
+/** Os nichos na língua e no mercado de cada um, e os endereços de todas as casas de venda. */
+const NICHOS_META: [string, string][] = [...NICHOS.flatMap((n) => [...n.pt.map((t) => ["BR", t]), ...n.es.map((t) => ["MX", t]), ...n.en.map((t) => ["US", t])] as [string, string][]), ...PLATAFORMAS.flatMap((x) => x.dominios.filter((d) => !/^(cdn|js)\.|cdn/.test(d)).map((d) => ["", `"${d}"`] as [string, string]))]
+/** Angola em todas as levas: é o que aparece primeiro ao abrir. */
+const ANGOLA = ["entrega", "luanda", "angola", "curso", "whatsapp", "kwanzas", "promoção", "encomende", "inscreva-se", "desconto", "loja", "ebook", "aplicativo", "imóveis", "viagem", "emprego", "banco", "internet", "saúde", "beleza"]
+const RODA_META = [...VOLTAS_META, ...NICHOS_META].filter((x, i, l) => l.findIndex((y) => y[0] === x[0] && y[1] === x[1]) === i)
+/** O alojamento grátis dá quatro horas de processador por mês. A recolha fica com metade e pára de abrir páginas quando se adianta. */
+const mes = () => new Date().toISOString().slice(0, 7)
+export const usoCpu = async () => { const x = await ler<{ mes: string; s: number }>("cpu", { mes: mes(), s: 0 }); return x.mes === mes() ? x.s : 0 }
+const folga = async () => (await usoCpu()) < 7200 * Math.min(1, (new Date().getUTCDate() + 1) / 30)
+/** Uma leva grande por hora: até seis mil anúncios da Meta, mais o TikTok, as minas, as páginas seguidas e os avisos. Uma leva por hora, em vez de muitas pequenas, deixa a base dormir e cabe nos planos grátis. */
 export async function pulso() {
-  const r = await q("insert into tentativas values ('pulso', 1, now() + interval '4 minutes') on conflict (chave) do update set n = 1, ate = excluded.ate where tentativas.ate < now() returning n"); if (!r.length) return false
-  const L = await ligadas(); if (L.tiktok) {
-    const n = await ler<number>("roda_pulso", 0), vez = VOLTAS[n % VOLTAS.length]; await gravar("roda_pulso", n + 1)
-    // Cada palavra continua de onde tinha ficado; quando acaba, passa seis horas a descansar.
-    const x = await uma("tiktok", { q: vez[1], pais: vez[0], estado: "ativos", paginas: 3, prazo: 15_000 }, true).catch(() => null); await fichas(x?.ids.slice(-40) ?? null, 40, 20_000).catch(() => 0)
-  }
-  // A porta oficial da Meta é grátis e traz 50 de cada vez.
-  if (L.meta && !L.metaEspera && !L.mundial) { const n = await ler<number>("roda_meta", 0), [pais, t] = VOLTAS_META[n % VOLTAS_META.length]; await gravar("roda_meta", n + 1); await uma("meta", { q: t, pais, estado: "ativos" }, true).catch(() => null) }
-  // Uma mina de cada vez, a que espera há mais tempo.
-  const m = (await q("select m.* from minas m join contas c on c.id = m.conta where m.ativa and c.ativa and c.eliminada is null order by m.visto asc nulls first limit 1"))[0]; if (m) await volta(m as Mina).catch(() => null)
-  await pecas(null, 36, 45_000).catch(() => 0); await contarVariacoes(null, 400).catch(() => 0); await fichas(null, 24, 10_000).catch(() => 0); await mapear(18).catch(() => 0); await miniaturas((await q("select id from ads where thumb is null and not tentou and ativo order by criado desc limit 24")).map((x) => x.id), 24).catch(() => 0); await arrumar(); return true
+  const r = await q("insert into tentativas values ('pulso', 1, now() + interval '50 minutes') on conflict (chave) do update set n = 1, ate = excluded.ate where tentativas.ate < now() returning n"); if (!r.length) return false
+  const t0 = Date.now(), c0 = process.cpuUsage(), ha = (s: number) => Date.now() - t0 < s * 1000, L = await ligadas(); let abertas = 0
+  const emFila = async <T>(l: T[], ao: number, f: (x: T) => Promise<unknown>) => { const k = [...l]; await Promise.all(Array.from({ length: ao }, async () => { for (let x = k.shift(); x !== undefined; x = k.shift()) await f(x).catch(() => null) })) }
+  const tiktok = async () => { if (!L.tiktok) return; const n = await ler<number>("roda_pulso", 0); await gravar("roda_pulso", n + 4); await emFila(Array.from({ length: 4 }, (_, i) => VOLTAS[(n + i) % VOLTAS.length]), 2, ([pais, t]) => ha(80) ? uma("tiktok", { q: t, pais, estado: "ativos", paginas: 3, prazo: 15_000 }, true) : Promise.resolve()); await fichas(null, 24, 20_000).catch(() => 0) }
+  // A Meta dá 250 de cada vez. Se pedir uma pausa, pára-se até à hora seguinte.
+  const meta = async () => { if (!L.meta || L.metaEspera || L.mundial) return; const n = await ler<number>("roda_meta", 0); let chega = false, feitas = 0; await emFila([...Array.from({ length: 2 }, (_, i) => ["AO", ANGOLA[(Math.floor(n / 7) * 2 + i) % ANGOLA.length]] as [string, string]), ...Array.from({ length: 7 }, (_, i) => RODA_META[(n + i) % RODA_META.length])], 2, async ([pais, t]) => { if (chega || !ha(110)) return; feitas++; try { await uma("meta", { q: t, pais, estado: "ativos", paginas: 3, prazo: 40_000 }, true) } catch (e) { if (/^Meta (4|17|32|613):/.test((e as { tecnico?: string }).tecnico ?? "")) chega = true } }); await gravar("roda_meta", n + Math.max(1, feitas - 2)) }
+  await Promise.all([tiktok(), meta()])
+  // As minas que esperam há mais tempo, e as páginas seguidas que ainda não se viram hoje.
+  for (const m of await q("select m.* from minas m join contas c on c.id = m.conta where m.ativa and c.ativa and c.eliminada is null order by m.quando = '', m.visto asc nulls first limit 4")) if (ha(170)) await volta(m as Mina, true).catch(() => null)
+  if (ha(190)) await verVigias(8, "", 20).catch(() => null)
+  await contarVariacoes(null, 1500).catch(() => 0); await avisarVigias().catch(() => 0); await avisarMinas().catch(() => 0)
+  if (ha(215) && (await folga())) { abertas = (await pecas(null, 12, 30_000).catch(() => null))?.feitas ?? 0; await mapear(9).catch(() => 0) }
+  if (ha(265)) await miniaturas((await q("select id from ads where thumb is null and not tentou and ativo order by (inicio <= current_date - 30) desc nulls last, criado desc limit 30")).map((x) => x.id), 30).catch(() => 0)
+  await arrumar(); const c = process.cpuUsage(c0); await gravar("cpu", { mes: mes(), s: Math.round((await usoCpu()) + (c.user + c.system) / 1e6 + abertas * 1.5) }); return true
 }
-/** A base grátis tem pouco espaço. As capas dos menos vistos saem primeiro: refazem-se quando alguém os abre. Os registos ficam. */
-export async function arrumar() { const n = (await q("select pg_database_size(current_database())::bigint as n"))[0].n; if (Number(n) > 380 * 1024 * 1024) await q("update ads set thumb = null, tentou = true where id in (select a.id from ads a where a.thumb is not null and not exists (select 1 from guardados g where g.ad = a.id) order by a.ativo, a.visto limit 1500)") }
+/** A base grátis tem 1 GB. Guardam-se os 60 mil anúncios que mais valem e 200 MB de capas; o que alguém guardou ou segue nunca sai. */
+async function arrumar(max = 60_000, capas = 200) {
+  const livre = "not exists (select 1 from guardados g where g.ad = a.id) and not exists (select 1 from novidades n where n.ad = a.id) and not exists (select 1 from partilhas p where p.ad = a.id)", x = (await q("select count(*)::int as n, coalesce(sum(octet_length(thumb)), 0)::bigint as t from ads"))[0]
+  if (Number(x.t) > capas * 1048576) await q("update ads set thumb = null, tentou = true where id in (select a.id from ads a where a.thumb is not null and not exists (select 1 from guardados g where g.ad = a.id) order by a.ativo, a.classe_max, a.visto limit 2000)")
+  if (x.n > max) await q(`delete from ads where id in (select a.id from ads a where ${livre} order by a.ativo, a.classe_max, a.visto limit $1)`, [Math.min(8000, x.n - max)])
+  await q("delete from historico where dia < current_date - 60 and not exists (select 1 from guardados g where g.ad = historico.ad)"); await q("delete from recados where em < now() - interval '30 days'")
+}
 const MUNDO = ["US", "BR", "MX", "AR", "CO", "CA", "AE", "ZA", "AU", "SA", "ID", "PH", "JP", "KR", "TR", "TH", "MY", "SG", "VN", "PK"]
 /** O TikTok fora da Europa, pela fonte paga. Uma pesquisa traz os 20 melhores de um país. */
-export async function rondaMundo(max: number) {
+async function rondaMundo(max: number) {
   if (max < 1 || !(await ligadas()).mundial) return { feitas: 0, ids: [] as string[] }
   const n = await ler<number>("roda_mundo", 0), ids: string[] = []; let feitas = 0
   for (let i = 0; i < max; i++) try { ids.push(...(await uma("tiktok", { pais: MUNDO[(n + i) % MUNDO.length], ordem: "forca" })).ids); feitas++ } catch { break }
   await gravar("roda_mundo", n + feitas); return { feitas, ids }
 }
-export async function verVigias(max: number, conta = "") {
-  const vs = await q("select v.* from vigias v join contas c on c.id = v.conta where c.ativa and c.eliminada is null and 'alertas' = any(case when c.papel = 'dono' then array['alertas'] else c.permissoes end) and ($2 = '' or v.conta = $2) order by visto asc nulls first limit $1", [max, conta]); let novos = 0; const ids: string[] = []
+export async function verVigias(max: number, conta = "", horas = 0) {
+  const vs = await q("select v.* from vigias v join contas c on c.id = v.conta where c.ativa and c.eliminada is null and 'alertas' = any(case when c.papel = 'dono' then array['alertas'] else c.permissoes end) and ($2 = '' or v.conta = $2) and (v.visto is null or v.visto < now() - $3::int * interval '1 hour') order by visto asc nulls first limit $1", [max, conta, horas]); let novos = 0; const ids: string[] = []
   for (const v of vs) {
     try {
-      const pais = v.pais === "ALL" ? "" : v.pais, r = await uma(v.rede, v.tipo === "anunciante" && v.rede === "meta" ? { pagina_id: v.valor, pais, ordem: "novos" } : { q: v.tipo === "dominio" ? `"${v.valor}"` : v.valor, pais, ordem: "novos" })
+      const pais = v.pais === "ALL" ? "" : v.pais, r = await uma(v.rede, v.tipo === "anunciante" && v.rede === "meta" ? { pagina_id: v.valor, pais, ordem: "novos", paginas: 4 } : { q: v.tipo === "dominio" ? `"${v.valor}"` : v.valor, pais, ordem: "novos" })
       const primeira = !v.visto, s = await q("insert into novidades (vigia, ad, lida) select $1, x, $3 from unnest($2::text[]) x on conflict do nothing returning ad", [v.id, r.ids, primeira]); if (!primeira) novos += s.length; ids.push(...r.ids)
       await q("update vigias set visto = now(), erro = null where id = $1", [v.id])
     } catch (e) { await q("update vigias set erro = $2 where id = $1", [v.id, (e as Error).message.slice(0, 200)]) }
@@ -90,7 +110,7 @@ export async function diaria() {
   const plano = await ler<number>("automaticas", 6), v = await verVigias(Math.ceil(plano / 2)), t = await tendencias(Math.floor(plano / 2)), k = await rondaTikTok(TT.length), k2 = await rondaMundo(Math.ceil(plano / 2))
   for (let i = 0; i < 5; i++) if (!(await fichas(null, 48, 20_000).catch(() => ({ feitas: 0 }))).feitas) break
   await miniaturas([...new Set([...(t.ids ?? []), ...v.ids])], 90)
-  await medir(400); await mapear(24).catch(() => 0)
+  await avisarVigias().catch(() => 0); await medir(400); await mapear(24).catch(() => 0)
   await q("delete from sessoes where expira < now()"); await q("delete from convites where expira < now()"); await q("delete from pedidos where expira < now()"); await q("delete from tentativas where ate < now()"); await q("delete from partilhas where expira < now()"); await q("delete from pesquisas where em < now() - interval '2 days'"); await q("delete from inspecoes where em < now() - interval '30 days'"); await q("delete from recolhas where em < now() - interval '14 days'"); await q("delete from atividade where em < now() - interval '1 year'"); await q("delete from contas where papel = 'membro' and eliminada < now() - interval '30 days'"); await q("delete from gastos where dia < current_date - 90")
   // Um anúncio que ninguém guardou e não se vê há 120 dias sai, para a base gratuita não encher.
   await q("delete from ads where visto < now() - interval '120 days' and not exists (select 1 from guardados g where g.ad = ads.id) and not exists (select 1 from novidades n where n.ad = ads.id) and not exists (select 1 from partilhas p where p.ad = ads.id)")

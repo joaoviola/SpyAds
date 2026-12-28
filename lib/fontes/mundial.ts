@@ -9,7 +9,7 @@ import type { Detalhes, Media, Novo } from "../ads"
 
 // SearchApi.io: traz a biblioteca da Meta de qualquer país, e a do TikTok na Europa. É um serviço pago de outra empresa.
 const URLB = "https://www.searchapi.io/api/v1/search"
-export const FONTE = "mundial"
+const FONTE = "mundial"
 /** Conta antes de gastar, numa só ida à base: dois pedidos ao mesmo tempo não passam o limite. */
 export async function gastou(fonte: string) {
   const c = quem.getStore(), max = await ler<number>("limite_diario", 30), meu = c?.papel === "membro" ? c.limites?.pagas ?? (await ler<number>("limite_membro", 10)) : max
@@ -45,7 +45,7 @@ export function lerMeta(a: any, i: number, pais: string, dono?: { id: string; to
     plataformas: (a.publisher_platform ?? []).map((x: string) => x.toLowerCase()), paises: [...(pais && pais !== "ALL" ? [pais] : []), ...(Array.isArray(a.targeted_or_reached_countries) ? a.targeted_or_reached_countries : [])], inicio: data(a.start_date), fim, ativo: !!a.is_active, versoes: a.collation_count ?? 1, posicao: i + 1, colecao: a.collation_id ? String(a.collation_id) : "",
     formato: media.some((m) => m.tipo === "video") ? "video" : cs.length > 1 ? "carrossel" : media.length ? "imagem" : "", media, links: [...cs.map((x) => x.link_url), ...(s.extra_links ?? [])].filter(Boolean), origem: "mundial", medidas: { ...(a.impressions_with_index?.impressions_text ? { impressoes: String(a.impressions_with_index.impressions_text).slice(0, 40) } : {}), ...(typeof a.spend === "string" && a.spend ? { gasto: [a.spend, a.currency].filter(Boolean).join(" ").slice(0, 40) } : {}) }, total: dono && String(a.page_id) === dono.id ? dono.total : null }
 }
-export function lerTikTok(a: any, i: number, pais: string): Novo {
+function lerTikTok(a: any, i: number, pais: string): Novo {
   const fim = data(a.last_shown_datetime), ativo = !!fim && Date.now() - Date.parse(fim) < 3 * 86400_000
   const media: Media[] = a.video_link ? [{ tipo: "video", url: a.video_link, capa: a.cover_image }] : (a.image_urls ?? []).map((url: string) => ({ tipo: "imagem", url }))
   return { id: String(a.id ?? ""), rede: "tiktok", anunciante_id: String(a.advertiser_id ?? ""), anunciante: a.advertiser ?? "", titulo: a.title ?? "", plataformas: ["tiktok"], paises: pais ? [pais] : [], inicio: data(a.first_shown_datetime), fim: ativo ? null : fim, ativo, alcance: a.estimated_audience_min ?? null, posicao: i + 1, formato: a.format === "video" || a.video_link ? "video" : "imagem", media, origem: "mundial", ...(a.estimated_audience_min != null && a.estimated_audience_max != null ? { medidas: { alcanceFaixa: `${a.estimated_audience_min}-${a.estimated_audience_max}` } } : {}) }
@@ -79,7 +79,7 @@ export function lerTopo(a: any, i: number, pais: string): Novo {
 }
 
 /** Alcance, idades e países de um anúncio. A rede só os publica para o que foi mostrado na Europa e no Reino Unido. */
-export function lerDetalhes(j: any): Detalhes {
+function lerDetalhes(j: any): Detalhes {
   const t = j.transparency_by_location ?? {}, ls = [t.eu_transparency ?? j.aaa_info, t.uk_transparency].filter(Boolean), num = (x: any) => (Number.isFinite(Number(x)) && x != null && x !== "" ? Number(x) : null), paises = new Map<string, number>(), id = new Map<string, [number, number]>()
   let alcance: number | null = null
   for (const l of ls) { const n = num(l.eu_total_reach ?? l.total_reach); if (n != null) alcance = (alcance ?? 0) + n; for (const c of l.age_country_gender_reach_breakdown ?? []) for (const g of c.age_gender_breakdowns ?? []) { const m = num(g.male) ?? 0, f = num(g.female) ?? 0, u = num(g.unknown) ?? 0; paises.set(c.country, (paises.get(c.country) ?? 0) + m + f + u); const a = id.get(g.age_range) ?? [0, 0]; id.set(g.age_range, [a[0] + f, a[1] + m]) } }

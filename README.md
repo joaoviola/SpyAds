@@ -19,7 +19,7 @@
 | **A rodar N vezes** | Em cada cartão: o mesmo anúncio com criativos diferentes, ou o mesmo criativo com textos diferentes. |
 | **Seis classificações** | Em teste (1 a 14 dias), Em observação (15 a 29), Promissor (30 a 44), Validado (45 a 89), Vencedor (90 a 179) e Altamente vencedor (180 ou mais). Só contam os dias confirmados no ar. Tempo no ar não é lucro, e o sistema di-lo. |
 | **Números com origem** | Gostos, comentários, partilhas, visualizações, impressões, alcance, investimento e variações. Cada um diz se é da fonte, uma estimativa, ou não disponibilizado. Nunca se inventa, nem se troca por zero. |
-| **Sempre a crescer** | Traz anúncios em segundo plano de dez em dez minutos e avisa quando entram novos. |
+| **Sempre a crescer** | Traz anúncios em segundo plano numa leva grande por hora, até seis mil anúncios da Meta, e avisa quando entram novos. |
 | **Pesquisa** | Por palavra, página (`@nome` ou endereço), site, link do concorrente, imagem ou pixel. |
 | **Filtro por casa de venda e por site** | Com o número de anúncios à vista. Um site próprio feito no Lovable, na Vercel ou na Shopify também conta. Hotmart, Kiwify, Stripe, Dodo Payments, Paddle, lojas de drop e construtores de quiz, mesmo quando o anúncio leva a um `lovable.app`. |
 | **Detector de cloaker** | Abre a oferta como quem verifica e como um cliente, e mostra as duas páginas lado a lado. |
@@ -95,7 +95,7 @@ Dentro do sistema, em **Conta › Próximos passos**, está tudo por ordem, com 
 
 ## Recolha automática
 
-O ficheiro `.github/workflows/recolher.yml` chama `/api/pulso` de dez em dez minutos. Não usa chaves: o próprio site decide quando pode voltar a recolher, e não faz mais do que uma volta de quatro em quatro minutos. Se o seu endereço for outro, crie no GitHub, em **Settings › Secrets and variables › Actions › Variables**, a variável `SITE` com ele. O GitHub pode atrasar uns minutos, e desliga o horário se o repositório passar 60 dias sem mudanças.
+O ficheiro `.github/workflows/recolher.yml` chama `/api/pulso` duas vezes por hora. Não usa chaves: o próprio site decide quando pode voltar a recolher, e não faz mais do que uma leva por hora. Se o seu endereço for outro, crie no GitHub, em **Settings › Secrets and variables › Actions › Variables**, a variável `SITE` com ele. O GitHub pode atrasar uns minutos, e desliga o horário se o repositório passar 60 dias sem mudanças.
 
 Se uma rede falhar a meio, o que chegou fica guardado e marcado como parcial, e a recolha seguinte continua dali.
 

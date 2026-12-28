@@ -7,7 +7,6 @@ export const CLASSES = [
   { id: "vencedor", nome: "Vencedor", min: 90, max: 179, dias: "90 a 179 dias" },
   { id: "altamente", nome: "Altamente vencedor", min: 180, max: Infinity, dias: "180 dias ou mais" },
 ] as const
-export type Classe = (typeof CLASSES)[number]["id"]
 /** 1 a 6. Zero quando a fonte não diz desde quando corre: não se adivinha. */
 export const classeDe = (dias: number | null | undefined) => (dias == null ? 0 : CLASSES.findIndex((c) => dias <= c.max) + 1)
 export const nivel = (n: number) => CLASSES[n - 1] ?? { id: "sem", nome: "Duração desconhecida", min: 0, max: 0, dias: "A fonte não diz desde quando corre" }

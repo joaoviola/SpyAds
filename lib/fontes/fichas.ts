@@ -1,4 +1,5 @@
 import "server-only"
+import { semChaves } from "../sigilo"
 import { Aviso } from "../aviso"
 import { classificar, dominioDe, idiomaDe, ligacao } from "../classificar"
 import { q } from "../db"
@@ -16,7 +17,7 @@ export async function fichas(ids: string[] | null, max = 12, tempo = 8_000): Pro
   const t = await tokenTikTok(), fim = Date.now() + tempo; let feitas = 0, falha: Falha | undefined
   const um = async () => { for (let id = l.shift(); id && !falha && Date.now() < fim; id = l.shift()) { const r = await fichaTikTok(t, id.slice(7), irFicha); if (r.falha) { if (r.falha.http === 429 || r.falha.http === 401 || r.falha.codigo.includes("limit") || l.length === 0) falha = r.falha; continue } const x = r.ficha!, u = ligacao(x.link)
     await q("update ads set detalhes = detalhes || $2, titulo = coalesce(nullif($3, ''), titulo), cta = coalesce(nullif($4, ''), cta), link = coalesce(nullif($5, ''), link), dominio = coalesce(nullif($6, ''), dominio), oferta = coalesce(nullif($7, ''), oferta), afiliado = $8, alcance = coalesce($9, alcance), paises = case when cardinality($10::text[]) > 0 then $10::text[] else paises end, categoria = case when categoria = 'outro' then $11 else categoria end, idioma = coalesce(nullif($12, ''), idioma), media = case when jsonb_array_length($13::jsonb) > 0 then $13::jsonb else media end, formato = case when jsonb_array_length($13::jsonb) = 0 and jsonb_array_length(media) = 0 then 'texto' else formato end where id = $1", [id, JSON.stringify({ em: new Date().toISOString().slice(0, 10), alcance: x.alcance, alcanceFaixa: x.alcanceFaixa, paises: x.vistos, idades: x.idades, publico: x.publico, seguidores: null, gostos: null, pagador: x.pagador, objetivo: x.objetivo, faixas: x.faixas }), x.titulo, x.cta, u, u ? dominioDe(u) : "", u ? chaveOferta(u) : "", u ? eAfiliado(u) : false, x.alcance, x.paises, classificar({ texto: "", titulo: x.titulo, cta: x.cta, dominio: u ? dominioDe(u) : "", link: u }), idiomaDe(x.titulo), JSON.stringify(x.media)]); feitas++ } }
-  await Promise.all(Array.from({ length: 6 }, um)); if (falha) console.warn("tiktok ficha", falha.codigo, falha.http, falha.registo, falha.texto)
+  await Promise.all(Array.from({ length: 6 }, um)); if (falha) console.warn("tiktok ficha", falha.codigo, falha.http, falha.registo, semChaves(falha.texto))
   return { feitas, falha }
 }
 /** Os endereços dos vídeos do TikTok caducam. Quando um deixa de abrir, pede-se outro e guarda-se. */

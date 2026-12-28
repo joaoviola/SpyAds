@@ -45,7 +45,7 @@ export function idiomaDe(t: string): string {
   const x: [string, number][] = [["pt", n("não você seu sua com para uma mais em do da os ao já é grátis entrega frete agora só")], ["es", n("el los las con para una más en del su tu envío gratis ahora hoy y es")], ["en", n("the and you your with for free now shop get our is this to of")], ["fr", n("le les des avec pour une vous votre et est du gratuit livraison")]]; x.sort((a, b) => b[1] - a[1]); return x[0][1] ? x[0][0] : "outro"
 }
 
-export interface Plataforma { id: string; nome: string; cor: string; dominios: string[]; grupo: "br" | "gringa" | "quiz" | "drop" }
+interface Plataforma { id: string; nome: string; cor: string; dominios: string[]; grupo: "br" | "gringa" | "quiz" | "drop" }
 /** Casas de pagamento e de afiliados. O filtro apanha os anúncios que levam a cada uma. */
 export const PLATAFORMAS: Plataforma[] = [
   { id: "shopify", nome: "Shopify", cor: "#5a8e3a", grupo: "drop", dominios: ["myshopify.com", "cdn.shopify.com", "shopifycdn.com"] },
@@ -121,3 +121,9 @@ export const PLATAFORMAS: Plataforma[] = [
   { id: "tradedoubler", nome: "Tradedoubler", cor: "#0a2b4e", grupo: "gringa", dominios: ["tradedoubler.com", "tradedoubler.net"] },
   { id: "lomadee", nome: "Lomadee", cor: "#ff5a00", grupo: "br", dominios: ["lomadee.com", "redir.lomadee.com"] },
 ]
+
+/** Os sites e as casas de pagamento que o texto do anúncio diz, mesmo sem ligação à vista. */
+export function mencoes(t: string): { casas: string[]; sitios: string[] } {
+  const ds = [...new Set((t.toLowerCase().match(/(?<![\w@.-])(?:[a-z0-9-]{1,63}\.){1,4}[a-z]{2,12}(?![\w-])/g) ?? []).map((d) => d.replace(/^www\./, "")))].slice(0, 30), de = (d: string, c: string) => d === c || d.endsWith(`.${c}`), sitios = SITES.flatMap((g) => g.itens.map((x) => x[0]))
+  return { casas: PLATAFORMAS.filter((p) => p.dominios.some((c) => ds.some((d) => de(d, c)))).map((p) => p.id), sitios: ds.filter((d) => sitios.some((c) => de(d, c)) || PLATAFORMAS.some((p) => p.dominios.some((c) => de(d, c)))).slice(0, 10) }
+}

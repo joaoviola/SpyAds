@@ -8,8 +8,8 @@ import { limparCss, limparHtml, type Trocar } from "./limpar"
 import { abrirBruto, semMarcas } from "./links"
 import { fotografar, type Ficheiros, type Lida } from "./navegador"
 
-export interface Atributos { lang: string; raiz: { class: string; style: string; id: string }; corpo: { class: string; style: string; id: string }; capa?: string; imagens: number }
-export interface Modelo { id: string; nome: string; origem: string; ad: string | null; marca: string; html: string; css: string; atributos: Atributos; modelado: boolean; mudado: string }
+interface Atributos { lang: string; raiz: { class: string; style: string; id: string }; corpo: { class: string; style: string; id: string }; capa?: string; imagens: number }
+interface Modelo { id: string; nome: string; origem: string; ad: string | null; marca: string; html: string; css: string; atributos: Atributos; modelado: boolean; mudado: string }
 const MAX = 200
 /** Bancos, redes sociais, correio e governo não são ofertas para estudar, e uma cópia deles só serviria para enganar. */
 const NAO = /(^|\.)(facebook|instagram|tiktok|google|gmail|apple|icloud|microsoft|live|outlook|paypal|stripe|whatsapp|binance|coinbase|netflix|amazon|nubank|itau|bradesco|santander|caixa|bancodobrasil|bfa|bai|bancobai|bic|bancobic|atlantico|millenniumbcp|bci|unitel|multicaixa|emis|metamask|trustwallet)\.(com|com\.br|com\.pt|co\.ao|ao|co\.mz|pt|net|io|gov\.br)$|(^|\.)gov(\.[a-z]{2})?$|\.gov\.[a-z]{2}$/i
@@ -51,7 +51,7 @@ export async function criarModelo(conta: string, l: Lida, o: { nome?: string; ad
 function marcaDe(dom: string, l: Lida) { const casa = dom.replace(/\.(myshopify|lovable|vercel|netlify|wixsite|webflow|framer)\.(com|app|io|website)$/, "").replace(/\.(com|net|org|co|gov)?\.?[a-z]{2,10}$/, "").split(".").at(-1) ?? "", junto = `${l.titulo} ${l.html.replace(/<[^>]+>/g, " ")}`.toLowerCase().replace(/[^\p{L}\d]+/gu, ""); return [casa, ...casa.split(/[-_]/)].find((x) => x.length > 3 && junto.includes(x.replace(/[^\p{L}\d]+/gu, ""))) ?? "" }
 export const lerModelo = async (id: string, conta: string) => (await q<Modelo>("select id, nome, origem, ad, marca, html, css, atributos, modelado, mudado::text from modelos where id = $1 and conta = $2", [id, conta]))[0] as Modelo | undefined
 const attrs = (x: { class: string; style: string; id: string }) => ["class", "id", "style"].map((k) => { const v = (x as any)[k]; return v ? ` ${k}="${String(v).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"` : "" }).join("")
-export const REGRA = "html{scroll-behavior:auto!important}*,*::before,*::after{animation-play-state:paused!important;transition:none!important}[data-aos],.aos-init,.wow,.reveal,.fade-in{opacity:1!important;transform:none!important;visibility:visible!important}"
+const REGRA = "html{scroll-behavior:auto!important}*,*::before,*::after{animation-play-state:paused!important;transition:none!important}[data-aos],.aos-init,.wow,.reveal,.fade-in{opacity:1!important;transform:none!important;visibility:visible!important}"
 /** O documento completo. editor: parado, para se poder mexer. */
 export function documento(m: Pick<Modelo, "html" | "css" | "atributos" | "nome">, o: { editor?: boolean } = {}) { const a = m.atributos; return `<!DOCTYPE html><html lang="${a.lang}"${attrs(a.raiz)}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${m.nome.replace(/[<>&]/g, "")}</title><style>${m.css}</style>${o.editor ? `<style>${REGRA}</style>` : ""}</head><body${attrs(a.corpo)}>${m.html}</body></html>` }
 /** Um documento sozinho, com as imagens lá dentro, para se fotografar sem internet. */

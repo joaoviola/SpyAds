@@ -1,0 +1,3 @@
+/** Tira chaves e acessos de qualquer texto antes de ir para um registo, um erro ou um ecrã. */
+const FORMAS: [RegExp, string][] = [[/((?:access_token|appsecret_proof|client_secret|fb_exchange_token|client_key|api_key|token|key|secret|password|senha)["']?\s*[=:]\s*["']?)[^&\s"',}]{6,}/gi, "$1…"], [/\bBearer\s+[\w.~+/-]{8,}=*/gi, "Bearer …"], [/\bEAA[A-Za-z0-9]{20,}/g, "…"], [/\bclt\.[\w.-]{8,}/g, "…"], [/\bsk-[\w-]{16,}/g, "…"], [/(postgres(?:ql)?:\/\/)[^\s@]+@/gi, "$1…@"], [/(deploy\/)[\w/-]{10,}/g, "$1…"]]
+export const semChaves = (s: unknown) => FORMAS.reduce((t, [r, por]) => t.replace(r, por), String(s ?? ""))

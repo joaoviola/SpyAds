@@ -1,7 +1,8 @@
 import "server-only"
+import { semChaves } from "./sigilo"
 import { NUVEM } from "./casa"
 import { SQL, VERSAO } from "./esquema"
-export type Q = <T = any>(sql: string, p?: unknown[]) => Promise<T[]>
+type Q = <T = any>(sql: string, p?: unknown[]) => Promise<T[]>
 interface Base { q: Q; varios: (sql: string) => Promise<unknown> }
 const g = globalThis as unknown as { farejoBase?: Promise<Base> }
 /** Sem base de dados configurada, e fora da Vercel, usa uma pasta local (.dados). */
@@ -12,7 +13,7 @@ async function abrir(): Promise<Base> {
   let b: Base
   if (url) {
     const { Pool } = await import("pg"), pool = new Pool({ connectionString: url, max: 5, idleTimeoutMillis: 10_000 })
-    pool.on("error", (e) => console.error("base de dados", e.message))
+    pool.on("error", (e) => console.error("base de dados", semChaves(e.message)))
     b = { q: async (s, p) => (await pool.query(s, p as any[])).rows, varios: (s) => pool.query(s) }
   } else {
     if (!LOCAL) throw new Error("Falta a base de dados (DATABASE_URL).")

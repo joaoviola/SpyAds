@@ -6,7 +6,7 @@ const FORA = new Set("script style noscript template iframe object embed link me
 const ATTR = new Set("class id title alt width height lang dir role type value placeholder for colspan rowspan align valign bgcolor color size open checked disabled selected start datetime viewbox d cx cy r rx ry x y x1 x2 y1 y2 points fill stroke stroke-width stroke-linecap stroke-linejoin stroke-dasharray stroke-dashoffset stroke-miterlimit fill-rule clip-rule opacity fill-opacity stroke-opacity transform offset stop-color stop-opacity gradientunits gradienttransform patternunits preserveaspectratio clip-path mask text-anchor font-size font-family font-weight dx dy fx fy spreadmethod clippathunits maskunits patterntransform tabindex".split(" "))
 const SVGA: Record<string, string> = { viewbox: "viewBox", gradientunits: "gradientUnits", gradienttransform: "gradientTransform", patternunits: "patternUnits", preserveaspectratio: "preserveAspectRatio", spreadmethod: "spreadMethod", clippathunits: "clipPathUnits", maskunits: "maskUnits", patterntransform: "patternTransform" }
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
-export const MEU = /^\/api\/ficheiro\?id=[\w-]{16}$/
+const MEU = /^\/api\/ficheiro\?id=[\w-]{16}$/
 /** Recebe um endereço de imagem ou letra e devolve o nosso, ou vazio para o tirar. */
 export type Trocar = (u: string, tipo: "imagem" | "letra") => string
 const soMeus: Trocar = (u) => (MEU.test(u) ? u : "")

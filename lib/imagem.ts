@@ -5,7 +5,7 @@ import { abrirMedia } from "./media"
 import { Aviso } from "./aviso"
 
 /** Impressão digital da imagem (dHash de 64 pontos): igual mesmo com outro tamanho, compressão ou cor. */
-export async function impressao(b: Buffer): Promise<string> {
+async function impressao(b: Buffer): Promise<string> {
   const p = await sharp(b, { limitInputPixels: 50_000_000 }).rotate().greyscale().resize(9, 8, { fit: "fill" }).raw().toBuffer()
   let h = 0n; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) h = (h << 1n) | (p[y * 9 + x] > p[y * 9 + x + 1] ? 1n : 0n)
   return BigInt.asIntN(64, h).toString()

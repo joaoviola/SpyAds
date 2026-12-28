@@ -4,7 +4,6 @@ import { Close } from "@mui/icons-material"
 import { Box, Dialog as MDialog, DialogContent as MContent, Drawer, IconButton } from "@mui/material"
 const Ctx = React.createContext<{ open?: boolean; set?: (b: boolean) => void }>({})
 export function Dialog({ open, onOpenChange, children }: { open?: boolean; onOpenChange?: (b: boolean) => void; children: React.ReactNode }) { return <Ctx.Provider value={{ open, set: onOpenChange }}>{children}</Ctx.Provider> }
-export const DialogTrigger = ({ children }: { children?: React.ReactNode; asChild?: boolean }) => <>{children}</>
 export const DialogClose = ({ children }: { children?: React.ReactNode; asChild?: boolean }) => <>{children}</>
 /** Diálogo central (Material) ou painel lateral quando `lado` é dado. Mesma API do que havia. */
 export function DialogContent({ title, lado, className, children }: { title: string; lado?: boolean | "direita"; className?: string; children: React.ReactNode }) {

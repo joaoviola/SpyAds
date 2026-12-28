@@ -1,5 +1,5 @@
 "use client"
-import { Bell, Bookmark, BookmarkCheck, Check, Copy, Globe2, LoaderCircle, Route, Share2, Store, WandSparkles } from "lucide-react"
+import { Bell, Bookmark, BookmarkCheck, Check, Copy, Globe2, LoaderCircle, Route, Store, WandSparkles } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState, type ReactNode } from "react"
 import type { Inspecao } from "@/lib/links"

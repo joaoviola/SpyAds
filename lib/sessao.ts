@@ -9,7 +9,7 @@ import { pode, type Limites, type Permissao } from "./permissoes"
 import { guardian } from "./guardiao/meu"
 
 const DIAS = 7
-export const COOKIE = process.env.NODE_ENV === "production" && NUVEM ? "__Host-farejo" : "farejo"
+const COOKIE = process.env.NODE_ENV === "production" && NUVEM ? "__Host-farejo" : "farejo"
 export interface Conta { id: string; nome: string; email: string; papel: "dono" | "membro"; permissoes: string[]; limites: Limites }
 export async function abrirSessao(req: Request, c: { id: string; papel: string }) {
   const t = acaso(), onde = await guardian.signedIn(req, c.id, c.papel === "dono")

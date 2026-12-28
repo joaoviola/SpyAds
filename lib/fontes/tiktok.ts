@@ -1,7 +1,7 @@
 /** A conversa com a Commercial Content API do TikTok. Não toca na base nem nas chaves, para se poder testar sozinha. */
 const URL_ = "https://open.tiktokapis.com/v2/research/adlib/ad/query/?fields=ad.id,ad.first_shown_date,ad.last_shown_date,ad.status,ad.videos,ad.image_urls,ad.reach,advertiser.business_id,advertiser.business_name"
 export type Falha = { codigo: string; http: number; registo: string; texto: string }
-export type Filtros = { min: string; max: string; curto: string; maxCurto: string; pais?: string; estado?: "ACTIVE" | "INACTIVE"; tipo?: "VIDEO" | "IMAGES"; termo?: string; seguinte?: string }
+type Filtros = { min: string; max: string; curto: string; maxCurto: string; pais?: string; estado?: "ACTIVE" | "INACTIVE"; tipo?: "VIDEO" | "IMAGES"; termo?: string; seguinte?: string }
 /** O TikTok só aceita datas até ontem. O pedido leve recua mais um dia, por causa dos fusos horários. */
 export const datasTikTok = (pedida: string, dia: (n: number) => string) => ({ min: [pedida, dia(360)].sort()[1] > dia(1) ? dia(1) : [pedida, dia(360)].sort()[1], max: dia(1), curto: dia(90), maxCurto: dia(2) })
 const corpo = (f: Filtros, simples: boolean) => ({ filters: { ad_published_date_range: { min: simples && f.curto > f.min ? f.curto : f.min > f.maxCurto ? f.maxCurto : f.min, max: simples ? f.maxCurto : f.max }, ...(f.pais ? (simples ? { country_code: f.pais } : { country_code_list: [f.pais] }) : {}), ...(simples ? {} : { ...(f.estado ? { ad_status: f.estado } : {}), ...(f.tipo ? { ad_type: f.tipo } : {}) }) }, ...(f.termo ? { search_term: f.termo } : {}), max_count: 10, ...(f.seguinte ? { search_id: f.seguinte } : {}) })
@@ -30,7 +30,7 @@ export function explicar(f: Falha) {
 }
 
 const CAMPOS = "ad.id,ad.videos,ad.image_urls,ad.title,ad.external_url,ad.download_url,ad.call_to_action,ad.advertising_objective,ad.reach,ad_group.targeting_info,advertiser.paid_for_by"
-export interface Ficha { alcanceFaixa: string; media: { tipo: "video" | "imagem"; url: string }[]; titulo: string; link: string; cta: string; alcance: number | null; paises: string[]; vistos: [string, number][]; idades: [string, number, number][]; faixas: string; publico: string; pagador: string; objetivo: string }
+interface Ficha { alcanceFaixa: string; media: { tipo: "video" | "imagem"; url: string }[]; titulo: string; link: string; cta: string; alcance: number | null; paises: string[]; vistos: [string, number][]; idades: [string, number, number][]; faixas: string; publico: string; pagador: string; objetivo: string }
 /** "10K", "1.2M" ou "1K-10K": fica o número de baixo, para nunca prometer a mais. */
 export const contas = (x: unknown) => { const m = /([\d.,]+)\s*([KM]?)/i.exec(String(x ?? "")); if (!m) return null; const v = Number(m[1].replace(/,/g, "")) * ({ K: 1e3, M: 1e6 }[m[2].toUpperCase()] ?? 1); return Number.isFinite(v) ? Math.round(v) : null }
 export function lerFicha(d: any): Ficha {

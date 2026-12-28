@@ -1,8 +1,8 @@
-# De dez em dez minutos pede ao site que traga mais alguns anúncios, mesmo sem ninguém lá dentro.
+# Duas vezes por hora pede ao site que traga mais alguns anúncios, mesmo sem ninguém lá dentro.
 # Não leva nem recebe dados nem chaves: o próprio site decide quando pode voltar a recolher.
 name: Recolher anúncios
 on:
-  schedule: [{ cron: "4,14,24,34,44,54 * * * *" }]
+  schedule: [{ cron: "13,43 * * * *" }]
   workflow_dispatch:
 permissions: {}
 jobs:
@@ -10,4 +10,4 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - run: curl -fsS --retry 3 --max-time 40 "${{ vars.SITE || 'https://farejo-ads.vercel.app' }}/api/pulso"
+      - run: curl -fsS --retry 3 --max-time 60 "${{ vars.SITE || 'https://farejo-ads.vercel.app' }}/api/pulso"

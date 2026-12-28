@@ -1,4 +1,5 @@
 import "server-only"
+import { semChaves } from "./sigilo"
 import { NextResponse } from "next/server"
 import type { z } from "zod"
 import { Aviso } from "./aviso"
@@ -15,7 +16,7 @@ export async function corpo(req: Request, max: number) {
 }
 export function erro(e: unknown) {
   if (e instanceof Aviso) return NextResponse.json({ erro: e.message }, { status: e.status })
-  console.error("api", e instanceof Error ? e.message : "erro"); return NextResponse.json({ erro: "Algo falhou do nosso lado. Tente outra vez." }, { status: 500 })
+  console.error("api", semChaves(e instanceof Error ? e.message : "erro")); return NextResponse.json({ erro: "Algo falhou do nosso lado. Tente outra vez." }, { status: 500 })
 }
 /** Todas as rotas privadas passam por aqui: sessão, origem do pedido, tamanho e formato. */
 export function rota<S extends z.ZodType>(forma: S, faz: (d: z.infer<S>, req: Request, eu: Conta) => Promise<Response | object | void>, o: { publica?: boolean; dono?: boolean; pode?: Permissao; max?: number } = {}) {

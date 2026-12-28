@@ -1,6 +1,12 @@
+import { PLATAFORMAS } from "./classificar"
+import { NICHOS } from "./nichos"
+import { algumaFrase } from "./texto"
 import { GUARDIAO_SQL } from "./guardiao/esquema"
-export const VERSAO = "18"
+export const VERSAO = "21"
 /** Pode correr-se quantas vezes for preciso. */
+// Texto fixo, tirado das listas do próprio sistema.
+const par = (l: [string, string][]) => `array[${l.map(([a, b]) => `['${a}', '${b}']`).join(", ")}]::text[]`
+const CASAS_SQL = par(PLATAFORMAS.flatMap((p) => p.dominios.map((d) => [p.id, d] as [string, string]))), NICHOS_SQL = par(NICHOS.map((n) => [n.id, algumaFrase([...n.pt, ...n.es, ...n.en])]))
 export const SQL = `
 create table if not exists definicoes (nome text primary key, valor jsonb not null);
 create table if not exists segredos (nome text primary key, valor text not null, info jsonb not null default '{}', em timestamptz not null default now());
@@ -46,6 +52,10 @@ alter table ads add column if not exists criativos int not null default 0;
 alter table ads add column if not exists textos int not null default 0;
 alter table ads add column if not exists nota int not null default 0;
 alter table ads add column if not exists achado text not null default '';
+alter table ads add column if not exists outros text not null default '';
+alter table ads add column if not exists um bigint generated always as (hashtextextended((case when anunciante_id <> '' and coalesce(nullif(texto, ''), titulo) <> '' then rede || '|' || anunciante_id || '|' || md5(coalesce(nullif(texto, ''), titulo)) else id end), 0)) stored;
+alter table ads add column if not exists nichos text[];
+alter table ads add column if not exists busca text generated always as (translate(lower(anunciante || ' | ' || titulo || ' | ' || texto || ' | ' || outros || ' | ' || dominio || ' | ' || link || ' | ' || cta), 'áàâãäåéèêëíìîïóòôõöúùûüçñ', 'aaaaaaeeeeiiiiooooouuuucn')) stored;
 -- Capas pretas, tiradas antes de se procurar um momento com imagem: voltam a ser tiradas.
 update ads set thumb = null, hash = null, tentou = false where rede = 'tiktok' and formato = 'video' and octet_length(thumb) < 2000;
 create index if not exists ads_cobra on ads using gin (cobra);
@@ -53,9 +63,17 @@ update ads set categoria = 'microsaas' where categoria in ('app', 'outro', 'serv
 create index if not exists ads_oferta on ads (oferta) where oferta <> '';
 create table if not exists bloqueados (conta text not null references contas(id) on delete cascade, rede text not null, anunciante_id text not null, nome text not null default '', em timestamptz not null default now(), primary key (conta, rede, anunciante_id));
 create table if not exists palavras (conta text not null references contas(id) on delete cascade, termo text not null, em timestamptz not null default now(), primary key (conta, termo));
+create or replace function ads_marcar() returns trigger language plpgsql set search_path from current as $f$ declare t text; x text[]; begin
+  -- Que casa de venda e que nichos são: calcula-se quando o anúncio chega, para as listas e os números não terem de o fazer a cada visita.
+  if new.dominio <> '' then foreach x slice 1 in array ${CASAS_SQL} loop if (new.dominio = x[2] or right(new.dominio, length(x[2]) + 1) = '.' || x[2]) and not x[1] = any(new.cobra) then new.cobra := new.cobra || x[1]; end if; end loop; end if;
+  t := translate(lower(new.titulo || ' | ' || new.texto || ' | ' || new.outros || ' | ' || new.achado), 'áàâãäåéèêëíìîïóòôõöúùûüçñ', 'aaaaaaeeeeiiiiooooouuuucn'); new.nichos := '{}';
+  foreach x slice 1 in array ${NICHOS_SQL} loop if t ~ x[2] then new.nichos := new.nichos || x[1]; end if; end loop; return new; end $f$;
+drop trigger if exists ads_marcar on ads;
+create trigger ads_marcar before insert or update of dominio, titulo, texto, outros, achado, nichos on ads for each row execute function ads_marcar();
+update ads set nichos = '{}' where nichos is null;
 create index if not exists ads_inicio on ads (inicio desc);
 create index if not exists ads_anunciante on ads (rede, anunciante_id);
-create index if not exists ads_dominio on ads (dominio);
+drop index if exists ads_dominio;
 create index if not exists ads_paises on ads using gin (paises);
 create index if not exists ads_visto on ads (visto desc);
 create table if not exists anunciantes (rede text not null, id text not null, nome text not null default '', total int, em timestamptz not null default now(), primary key (rede, id));
@@ -72,6 +90,18 @@ alter table pesquisas add column if not exists estado text not null default 'COM
 alter table pesquisas add column if not exists aviso text not null default '';
 -- O registo de cada recolha, para se saber o que chegou, o que faltou e porquê.
 create table if not exists minas (id text primary key, conta text not null references contas(id) on delete cascade, nome text not null, palavras text[] not null, rede text not null default '', pais text not null default '', plataforma text not null default '', min_dias int not null default 0, voltas int not null default 0, trazidos int not null default 0, ativa boolean not null default true, em timestamptz not null default now(), visto timestamptz, erro text);
+alter table minas add column if not exists tela text not null default '';
+alter table minas add column if not exists quando text not null default '';
+alter table minas add column if not exists horas int not null default 6;
+alter table minas add column if not exists hora int not null default 8;
+alter table minas add column if not exists nivel smallint not null default 4;
+alter table minas add column if not exists fuso text not null default 'Africa/Luanda';
+alter table minas add column if not exists avisado_em timestamptz;
+create table if not exists avisadas (mina text not null references minas(id) on delete cascade, chave text not null, em timestamptz not null default now(), primary key (mina, chave));
+create table if not exists empurra (id text primary key, conta text not null references contas(id) on delete cascade, endereco text not null unique, p256dh text not null, auth text not null, nome text not null default '', falhas int not null default 0, em timestamptz not null default now());
+create table if not exists recados (id bigint generated always as identity primary key, conta text not null references contas(id) on delete cascade, titulo text not null, corpo text not null, url text not null, aparelhos int not null default 0, em timestamptz not null default now());
+create index if not exists recados_conta on recados (conta, em desc);
+do $r$ begin if not exists (select 1 from information_schema.columns where table_schema = current_schema() and table_name = 'novidades' and column_name = 'avisada') then alter table novidades add column avisada boolean not null default false; update novidades set avisada = true; end if; end $r$;
 create table if not exists recolhas (id text primary key, plataforma text not null, fonte text not null default '', pais text not null default '', parametros jsonb not null default '{}', estado text not null default 'PENDING' check (estado in ('PENDING','RUNNING','COMPLETED','PARTIAL','FAILED')), em timestamptz not null default now(), fim timestamptz, http int, pedidas int not null default 0, paginas int not null default 0, recebidos int not null default 0, processados int not null default 0, duplicados int not null default 0, rejeitados int not null default 0, guardados int not null default 0, novos int not null default 0, mostrados int, tentativas int not null default 0, erros text[] not null default '{}', conta text not null default '');
 create index if not exists recolhas_em on recolhas (em desc);
 create table if not exists gastos (dia date not null default current_date, fonte text not null, conta text not null default '', n int not null default 0, primary key (dia, fonte, conta));
@@ -85,6 +115,6 @@ create table if not exists modelos (id text primary key, conta text not null ref
 create index if not exists modelos_conta on modelos (conta, mudado desc);
 create table if not exists ficheiros (id text primary key, modelo text not null references modelos(id) on delete cascade, tipo text not null, original boolean not null default true, dados bytea not null);
 create index if not exists ficheiros_modelo on ficheiros (modelo);
-do $r$ declare t text; begin foreach t in array array['bloqueados','palavras','definicoes','segredos','contas','convites','pedidos','modelos','ficheiros','sessoes','tentativas','aparelhos','ads','anunciantes','historico','pastas','guardados','vigias','novidades','pesquisas','recolhas','minas','atividade','gastos','partilhas','inspecoes'] loop execute format('alter table %I enable row level security', t); end loop; end $r$;
+do $r$ declare t text; begin foreach t in array array['bloqueados','palavras','definicoes','segredos','contas','convites','pedidos','modelos','ficheiros','sessoes','tentativas','aparelhos','ads','anunciantes','historico','pastas','guardados','vigias','novidades','pesquisas','recolhas','minas','atividade','gastos','partilhas','inspecoes','avisadas','empurra','recados'] loop execute format('alter table %I enable row level security', t); end loop; end $r$;
 ${GUARDIAO_SQL}
 `

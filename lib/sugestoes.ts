@@ -1,6 +1,6 @@
 /** Palavras que costumam aparecer em ofertas a sério. A pessoa toca e pesquisa. "agressivo" são promessas fortes: servem para estudar, não para copiar. */
 export type Lingua = "pt" | "es" | "en"
-export interface Conjunto { id: string; nome: string; agressivo?: boolean; termos: Record<Lingua, string[]> }
+interface Conjunto { id: string; nome: string; agressivo?: boolean; termos: Record<Lingua, string[]> }
 const tudo = (l: string[]) => ({ pt: l, es: l, en: l })
 export const CONJUNTOS: Conjunto[] = [
   { id: "venda", nome: "Venda direta", termos: { pt: ["pagamento na entrega", "frete grátis", "compre agora", "últimas unidades", "leve 2 pague 1", "promoção de hoje", "peça pelo WhatsApp", "entrega em todo o país"], es: ["pago contra entrega", "envío gratis", "compra ahora", "últimas unidades", "lleva 2 paga 1", "oferta de hoy", "pide por WhatsApp"], en: ["free shipping", "cash on delivery", "shop now", "last chance", "buy one get one", "today only", "back in stock"] } },

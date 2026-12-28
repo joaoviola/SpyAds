@@ -1,10 +1,11 @@
+import { semChaves } from "@/lib/sigilo"
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server"
 import { guardian } from "@/lib/guardiao/meu"
 
 export async function proxy(req: NextRequest, event: NextFetchEvent) {
   let c = ""
   // Se o guardião não puder trabalhar (falta uma chave, base em baixo), o site continua: cada página confirma a sessão por si.
-  try { const no = await guardian.handle(req, (p) => event.waitUntil(p)); if (no) return no; c = guardian.setCookie(req) } catch (e) { console.error("guardião", e instanceof Error ? e.message : "") }
+  try { const no = await guardian.handle(req, (p) => event.waitUntil(p)); if (no) return no; c = guardian.setCookie(req) } catch (e) { console.error("guardião", semChaves(e instanceof Error ? e.message : "")) }
   // Atalho para quem não tem sessão. Quem decide mesmo é soDono(), em cada página, e rota(), em cada pedido.
   const cam = req.nextUrl.pathname
   if (!/^\/(api|p|entrar|instalar|convite|guardiao|privacidade|termos|eliminar-dados)(\/|$)/.test(cam) && !req.cookies.has("farejo") && !req.cookies.has("__Host-farejo")) { const u = new URL("/entrar", req.url); if (cam !== "/") u.searchParams.set("volta", (cam + req.nextUrl.search).slice(0, 1500)); return NextResponse.redirect(u) }

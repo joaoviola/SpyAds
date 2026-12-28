@@ -1,7 +1,7 @@
 /** Onde o anúncio passa. As redes são confirmadas; o sítio dentro de cada rede (feed, Stories, Reels) não é publicado por nenhuma, por isso lê-se pela forma das peças e diz-se que é provável. */
 export type Certeza = "confirmado" | "provavel" | "menos" | "sem"
-export interface Lugar { nome: string; c: Certeza }
-export interface Posicao { redes: { rede: string; lugares: Lugar[] }[]; resumo: string; prova: string }
+interface Lugar { nome: string; c: Certeza }
+interface Posicao { redes: { rede: string; lugares: Lugar[] }[]; resumo: string; prova: string }
 interface Peca { plataformas: string[]; rede: string; tela: string; formato: string }
 export function posicao(l: Peca[]): Posicao {
   const n = (f: (p: Peca) => boolean) => l.filter(f).length, alto = n((p) => p.tela === "vertical"), feed = n((p) => p.tela === "retrato" || p.tela === "quadrado"), deitado = n((p) => p.tela === "horizontal"), video = l.some((p) => p.formato === "video" && p.tela === "vertical"), ha = alto + feed + deitado > 0
