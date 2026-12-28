@@ -7,6 +7,7 @@ import { algumaFrase, frase, palavrasDoTexto, plano } from "../lib/texto"
 import { mencoes } from "../lib/classificar"
 import { deAvisos, eAltura } from "../lib/avisos"
 import { posicao } from "../lib/posicao"
+import { lerPeca } from "../lib/peca-leve"
 import vm from "node:vm"
 import { publico, abrirPagina, lerPagina } from "../lib/links"
 import { classificar, ligacao } from "../lib/classificar"
@@ -40,3 +41,9 @@ test("casas de venda ditas no texto", () => { const m = mencoes("Compre em https
 test("quando avisar", () => { const b = { horas: 6, hora: 8, fuso: "Africa/Luanda" }, d = (s: string) => new Date(s); assert.ok(eAltura({ ...b, quando: "logo", avisado_em: d("2026-12-28T10:00:00Z") }, d("2026-12-28T10:01:00Z"))); assert.ok(!eAltura({ ...b, quando: "horas", avisado_em: d("2026-12-28T05:00:00Z") }, d("2026-12-28T10:00:00Z"))); assert.ok(eAltura({ ...b, quando: "horas", avisado_em: d("2026-12-28T04:00:00Z") }, d("2026-12-28T10:00:00Z"))); assert.ok(!eAltura({ ...b, quando: "dia", avisado_em: null }, d("2026-12-28T06:30:00Z"))); assert.ok(eAltura({ ...b, quando: "dia", avisado_em: d("2026-12-27T07:10:00Z") }, d("2026-12-28T07:10:00Z"))); assert.ok(!eAltura({ ...b, quando: "dia", avisado_em: d("2026-12-28T07:10:00Z") }, d("2026-12-28T20:00:00Z"))); assert.ok(!eAltura({ ...b, quando: "", avisado_em: null })) })
 test("avisos só para os serviços dos navegadores", () => { for (const u of ["https://fcm.googleapis.com/fcm/send/abc", "https://updates.push.services.mozilla.com/wpush/v2/x", "https://web.push.apple.com/x", "https://wns2-par02p.notify.windows.com/w/?t=1"]) assert.ok(deAvisos(u), u); for (const u of ["http://fcm.googleapis.com/x", "https://fcm.googleapis.com.mau.com/x", "https://169.254.169.254/", "https://fcm.googleapis.com:8080/x", "https://a@fcm.googleapis.com/x", "https://localhost/x"]) assert.ok(!deAvisos(u), u) })
 test("registos sem chaves", () => { for (const [a, b] of [["GET https://graph.facebook.com/x?access_token=EAABsegredo123&id=1", "EAABsegredo123"], ["Authorization: Bearer clt.abcdef123456", "clt.abcdef123456"], ["postgres://u:senha123@host/db", "senha123"], ['{"client_secret":"abc123def456"}', "abc123def456"]]) assert.ok(!semChaves(a).includes(b), a); assert.equal(semChaves("A Meta não respondeu"), "A Meta não respondeu") })
+
+test("a peça lê-se do código da página da Meta", () => {
+  const j = JSON.stringify({ snapshot: { page_profile_picture_url: "https://scontent.fbcdn.net/p.jpg?a=1&b=2", link_url: "https://loja.co.ao/x", images: [{ original_image_url: "https://scontent.fbcdn.net/1.jpg", resized_image_url: "https://scontent.fbcdn.net/1p.jpg" }], videos: [{ video_hd_url: "https://video.fbcdn.net/v.mp4", video_sd_url: "https://video.fbcdn.net/s.mp4", video_preview_image_url: "https://scontent.fbcdn.net/c.jpg" }] } }).replace(/\//g, "\\/")
+  for (const h of [`<script>${j}</script>`, `<script>x(${JSON.stringify(j)})</script>`]) { const p = lerPeca(h)!; assert.deepEqual(p.videos, [{ url: "https://video.fbcdn.net/v.mp4", capa: "https://scontent.fbcdn.net/c.jpg" }]); assert.deepEqual(p.imagens, ["https://scontent.fbcdn.net/1.jpg"]); assert.equal(p.foto, "https://scontent.fbcdn.net/p.jpg?a=1&b=2"); assert.deepEqual(p.links, ["https://loja.co.ao/x"]) }
+  assert.equal(lerPeca("<title>Entrar no Facebook</title>"), null)
+})

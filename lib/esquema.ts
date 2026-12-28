@@ -2,7 +2,7 @@ import { PLATAFORMAS } from "./classificar"
 import { NICHOS } from "./nichos"
 import { algumaFrase } from "./texto"
 import { GUARDIAO_SQL } from "./guardiao/esquema"
-export const VERSAO = "21"
+export const VERSAO = "22"
 /** Pode correr-se quantas vezes for preciso. */
 // Texto fixo, tirado das listas do próprio sistema.
 const par = (l: [string, string][]) => `array[${l.map(([a, b]) => `['${a}', '${b}']`).join(", ")}]::text[]`
@@ -110,6 +110,8 @@ create table if not exists inspecoes (url text primary key, dados jsonb not null
 -- Páginas lidas antes de se saber distinguir um botão de uma peça do site: voltam a ser lidas.
 delete from inspecoes where dados ? 'saidas' and not dados ? 'imagem';
 update ads set mapeado = null where mapeado is not null and rede = 'meta' and thumb is null;
+-- Vieram só por o nome de uma casa de venda ser também uma palavra comum noutra língua, e não levam a essa casa.
+delete from ads a where a.achado in ('"temu"', '"stripe"', '"paddle"', '"polar"', '"interact"', '"outgrow"', '"skool"', '"whop"') and a.cobra = '{}' and not exists (select 1 from guardados g where g.ad = a.id) and not exists (select 1 from novidades n where n.ad = a.id) and not exists (select 1 from partilhas p where p.ad = a.id);
 -- Páginas capturadas e editáveis. Cada uma é só da conta que a fez.
 create table if not exists modelos (id text primary key, conta text not null references contas(id) on delete cascade, nome text not null, origem text not null default '', ad text references ads(id) on delete set null, marca text not null default '', html text not null, css text not null default '', atributos jsonb not null default '{}', inicial text not null, modelado boolean not null default false, em timestamptz not null default now(), mudado timestamptz not null default now());
 create index if not exists modelos_conta on modelos (conta, mudado desc);

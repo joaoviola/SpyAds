@@ -19,6 +19,8 @@ export async function ligadas() {
 type Estado = "COMPLETED" | "PARTIAL" | "FAILED"
 interface Trazidos { ids: string[]; total: number | null; seguinte: string | null; estado: Estado; cache: boolean; aviso: string; novos: number; em: string; recolha: string }
 const PALAVRAS_VENDA: Record<string, string[]> = { br: ["curso online", "acesso imediato", "ebook", "método", "aula grátis", "mentoria", "treinamento", "garantia de 7 dias"], gringa: ["online course", "supplement", "instant access", "ebook", "limited offer", "money back guarantee", "ai tool", "free trial"], drop: ["frete grátis", "free shipping", "50% off", "envío gratis", "spedizione gratuita", "livraison gratuite", "shop now", "order today"], quiz: ["faça o quiz", "take the quiz", "descubra o seu", "find out your", "teste grátis", "haz el test"] }
+/** Nomes que também são palavras comuns nalguma língua ("temu" é "há tempo" em polaco): destas casas procura-se só o endereço. */
+const COMUM = new Set(PLATAFORMAS.filter((x) => /^(temu|stripe|paddle|polar|interact|outgrow|creem|skool|whop|braip|ticto|dropi|awin|yampi|paypal|appmax|shopline|heyflow|kajabi|teachable)$/i.test(x.nome)).map((x) => x.id))
 type Resposta = { ids: string[]; total: number | null; seguinte: string | null; avisos: string[]; estado: Estado; cache: boolean; novos: number; recolhas: string[] }
 const hora = (d: unknown) => new Date(d as string).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Luanda" })
 /** Uma pesquisa numa rede e num país. A mesma pesquisa não se paga duas vezes em seis horas; com `mais`, continua de onde ficou. Uma recolha parcial retoma-se sozinha e nunca passa por completa. */
@@ -72,13 +74,13 @@ export async function aoVivo(f: { q?: string; dominio?: string; rede?: string; r
   const parada = L.metaEspera && !L.mundial; if (soMeta && parada) throw new Aviso("O Facebook e o Instagram ainda esperam a confirmação da identidade do dono na Meta. Enquanto isso, mostro o que já está na biblioteca.", ESPERA_META)
   if (f.rede !== "tiktok" && !parada) {
     // Pergunta-se à Meta por todos os países; fora da Europa ela entrega menos, e diz-se.
-    const ps = paises, longe = ps.filter((x) => !UE.includes(x)); if (!L.mundial && L.meta && longe.length) avisos.push(`Fora da Europa, a Meta só entrega a sistemas como este os anúncios que também passaram na Europa e os de política e temas sociais. Os restantes de ${longe.map(nomePais).join(", ")} trazem-se com a extensão ou com a fonte mundial.`)
+    const ps = paises, longe = ps.filter((x) => !UE.includes(x)); if (!L.mundial && L.meta && longe.length) avisos.push(`A API grátis da Meta não entrega os anúncios comerciais que só passaram em ${longe.map(nomePais).join(", ")}. Para os ver todos, abra a Biblioteca oficial.`)
     if (paises.length && !ps.length) { /* nada a perguntar */ } else for (const pais of ps.length ? ps : [""]) {
       const so = umaRede ? { plataforma: f.rede } : {}; let q1 = termo
       if (!q1 && pais) { const l = DO_PAIS[["AO", "BR", "MZ", "PT", "CV", "GW", "ST", "TL"].includes(pais) ? "pt" : ["ES", "MX", "AR", "CL", "CO", "PE", "UY", "PY", "BO", "EC", "VE", "CR", "PA", "DO", "GT"].includes(pais) ? "es" : "en"], k = `roda_${pais}`, n = await ler<number>(k, 0); await gravar(k, n + 1); q1 = l[n % l.length] }
       if (!q1) continue
       // Uma casa de pagamento tem vários endereços: procuram-se todos, e ainda ofertas do género que lá se vende, para seguir o funil.
-      if (casaVenda && !f.q && !f.dominio && !f.link) { const g = casaVenda.grupo, t = PALAVRAS_VENDA[g], n = await ler<number>("roda_casa", 0); await gravar("roda_casa", n + 1); for (const d of casaVenda.dominios.filter((x) => !/^(cdn|js)\.|cdn/.test(x)).slice(0, 3)) tarefas.push(uma("meta", { ...base, ...so, q: `"${d}"`, pais, paginas: 2, prazo: 14_000 }, mais)); tarefas.push(uma("meta", { ...base, ...so, q: `"${casaVenda.nome}"`, pais }, mais), uma("meta", { ...base, ...so, q: t[n % t.length], pais: pais || (g === "br" ? "BR" : "US") }, mais)) }
+      if (casaVenda && !f.q && !f.dominio && !f.link) { const g = casaVenda.grupo, t = PALAVRAS_VENDA[g], n = await ler<number>("roda_casa", 0); await gravar("roda_casa", n + 1); for (const d of casaVenda.dominios.filter((x) => !/^(cdn|js)\.|cdn/.test(x)).slice(0, 3)) tarefas.push(uma("meta", { ...base, ...so, q: `"${d}"`, pais, paginas: 2, prazo: 14_000 }, mais)); if (!COMUM.has(casaVenda.id)) tarefas.push(uma("meta", { ...base, ...so, q: `"${casaVenda.nome}"`, pais }, mais)); tarefas.push(uma("meta", { ...base, ...so, q: t[n % t.length], pais: pais || (g === "br" ? "BR" : "US") }, mais)) }
       else tarefas.push(naMeta({ ...base, ...so, q: q1, pais }, mais))
     }
   }

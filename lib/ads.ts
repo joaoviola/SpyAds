@@ -90,7 +90,7 @@ const COLUNAS = `a.id, a.rede, a.anunciante_id, a.anunciante, a.perfil, a.texto,
 /** exata: a frase tal e qual. todas: todas as palavras, em qualquer ordem. ampla: pelo menos uma, primeiro os que têm mais. */
 export type Modo = "exata" | "todas" | "ampla"
 const ACHADO = `translate(lower(a.achado), '${DE}', '${PARA}')`
-export interface Filtro { palavras?: string[]; q?: string; rede?: string; categoria?: string; paises?: string[]; estado?: string; formato?: string; dominio?: string; anunciante?: string; minDias?: number; maxDias?: number; minPontos?: number; minVersoes?: number; ordem?: string; ids?: string[]; pasta?: string; guardados?: boolean; vigia?: string; vistoDias?: number; unicos?: boolean; minTotal?: number; destino?: string; idioma?: string; site?: string; link?: string; multi?: boolean; tambem?: boolean; pixel?: string; tela?: string; minAlcance?: number; nivel?: string; plataforma?: string; semBloqueados?: boolean; modo?: Modo; nicho?: string; comPeca?: boolean; semPeca?: boolean; pagina?: number; por?: number; espia?: number; primeiro?: string }
+export interface Filtro { palavras?: string[]; q?: string; rede?: string; categoria?: string; paises?: string[]; estado?: string; formato?: string; dominio?: string; anunciante?: string; minDias?: number; maxDias?: number; minPontos?: number; minVersoes?: number; ordem?: string; ids?: string[]; pasta?: string; guardados?: boolean; vigia?: string; vistoDias?: number; unicos?: boolean; minTotal?: number; destino?: string; idioma?: string; site?: string; link?: string; multi?: boolean; tambem?: boolean; pixel?: string; tela?: string; minAlcance?: number; nivel?: string; plataforma?: string; semBloqueados?: boolean; modo?: Modo; nicho?: string; comPeca?: boolean; semPeca?: boolean; pagina?: number; por?: number; espia?: number; montra?: boolean }
 const COLOCACOES: Record<string, string> = { facebook: "Facebook", instagram: "Instagram", threads: "Threads", audience_network: "Audience Network", marketplace: "Marketplace" }
 const eCasa = (l: string[]) => `(${l.map((d) => `a.dominio = '${d}' or a.dominio like '%.${d}'`).join(" or ")})`
 // Texto fixo, nunca vindo de fora.
@@ -110,6 +110,9 @@ const naRede = (r: string, junto = false) => r === "meta" ? "a.rede = 'meta'" : 
 function doSite(site: string, v: (x: unknown) => string) { const x = site.toLowerCase(), k = v(x), s = v(`%.${x.replace(/[\\%_]/g, "\\$&")}`), com = CONSTRUTOR[x]; return `(a.dominio = ${k} or a.dominio like ${s} or exists (select 1 from unnest(a.sites) z where z = ${k} or z like ${s})${com ? ` or ${v(com)} = any(a.feito)` : ""})` }
 /** Cobra ou vende por esta casa: no link, ou no fim do funil. */
 function daCasa(id: string, v: (x: unknown) => string) { return `a.cobra @> array[${v(id)}]::text[]` }
+/** Palavras que estão em quase todos os anúncios: sozinhas não fazem um anúncio parecido com o que se procurou. */
+const COMUNS = new Set("online curso cursos loja lojas oferta ofertas gratis frete entrega comprar compre venda vendas vender para com por uma dos das como mais que produto produtos site internet digital the and for with your free shop shipping course store new buy sale los las del envio tienda angola brasil portugal".split(" "))
+const raras = (ps: string[]) => { const l = ps.filter((p) => p.length > 2 && !COMUNS.has(p)); return l.length ? l : ps.filter((p) => p.length > 2 || ps.length === 1) }
 function monta(f: Filtro, conta: string) {
   const p: unknown[] = [], onde: string[] = [], v = (x: unknown) => `$${p.push(x)}`
   const ps = palavrasDoTexto(f.q ?? "")
@@ -121,7 +124,7 @@ function monta(f: Filtro, conta: string) {
     const exata = m === "ampla" ? "" : `((a.busca like ${v(`%${ps.join("%")}%`)} and a.busca ~ ${fr}) or ${ACHADO} like ${v(`%"${ps.join(" ")}"%`)})`
     if (m === "exata") onde.push(exata)
     else if (m === "todas") onde.push(`(${exata} or ${ACHADO} ~ ${fr} or (${ps.map((p) => `(a.busca like ${v(`%${p}%`)} and a.busca ~ ${v(frase(p))})`).join(" and ")}))`)
-    else onde.push(`(${ps.filter((p) => p.length > 2 || ps.length === 1).map((p) => { const k = v(`%${p}%`); return `a.busca like ${k} or ${ACHADO} like ${k}` }).join(" or ") || "false"})`)
+    else onde.push(`(${raras(ps).map((p) => { const k = v(`%${p}%`); return `a.busca like ${k} or ${ACHADO} like ${k}` }).join(" or ") || "false"})`)
   }
   if (f.nicho) onde.push(`a.nichos @> array[${v(f.nicho)}]::text[]`)
   if (f.palavras?.length) { const e = algumaFrase(f.palavras); if (e) { const k = v(e); onde.push(`(a.busca ~ ${k} or ${ACHADO} ~ ${k})`) } }
@@ -195,16 +198,17 @@ export async function contarRedes(f: Filtro, conta: string, redes: string[]): Pr
 }
 /** Com uma pesquisa, sobe primeiro a página com esse nome, depois quem tem a frase no título. Na pesquisa ampla, quem tem mais palavras. */
 function perto(f: Filtro, v: (x: unknown) => string) {
-  if (f.primeiro) return `(a.paises @> array[${v(f.primeiro)}]::text[]) desc, `
+  // Ao abrir: vencedores que vendem alguma coisa, nas línguas que se leem por cá. O resto continua na lista, mais abaixo.
+  if (f.montra) return `(${CLASSE} >= 5 or a.nota >= 68) desc, (case when a.cobra <> '{}' then 2 else 0 end + case when a.categoria <> 'outro' then 2 else 0 end + case when a.idioma in ('pt', 'en', 'es') then 3 else 0 end) desc, `
   const ps = palavrasDoTexto(f.q ?? ""); if (!ps.length || (f.ordem && f.ordem !== "forca")) return ""
-  const t = (c: string) => `translate(lower(${c}), '${DE}', '${PARA}')`, k = v(frase(f.q!)); return `(${t("a.anunciante")} = ${v(plano(f.q!.trim()))}) desc, ${f.modo === "ampla" ? `(${ps.map((p) => `(a.busca ~ ${v(frase(p))})::int`).join(" + ")}) desc, ` : ""}(${t("a.anunciante")} ~ ${k} or ${t("a.titulo")} ~ ${k}) desc, `
+  const t = (c: string) => `translate(lower(${c}), '${DE}', '${PARA}')`, k = v(frase(f.q!)); return `(${t("a.anunciante")} = ${v(plano(f.q!.trim()))}) desc, ${f.modo === "ampla" ? `(${raras(ps).map((p) => `(a.busca ~ ${v(frase(p))})::int`).join(" + ")}) desc, ` : ""}(${t("a.anunciante")} ~ ${k} or ${t("a.titulo")} ~ ${k}) desc, `
 }
 /** Pesquisa na biblioteca própria. Tudo o que vem de fora entra como parâmetro. */
 export async function procurar(f: Filtro, conta = "", contado?: Promise<number>): Promise<{ ads: Ad[]; total: number }> {
   const { p, v, w, chave } = monta(f, conta), por = Math.min(f.por ?? 24, 2000), antes = [...p]
   const soma = contado ?? q(`select count(distinct ${chave})::int as n ${VISTA} ${w}`, antes).then((r) => r[0].n as number)
   // Primeiro escolhem-se as linhas só com o que faz falta para ordenar; os textos e as contagens vêm depois, só para as que se mostram.
-  const eu = v(conta), chama = f.ordem ?? "forca", ordem = `${perto(f, v)}${ORDEM[chama] ?? ORDEM.forca}, a.id`, leve = `a.id, a.rede, a.inicio, a.fim, a.ativo, a.ativo_em, a.visto, a.nota, a.alcance, a.versoes, a.variacoes, a.anunciante, a.titulo, a.paises${f.q ? ", a.busca" : ""}${chama === "pagina" ? ", a.total" : ""}`
+  const eu = v(conta), chama = f.ordem ?? "forca", ordem = `${perto(f, v)}${ORDEM[chama] ?? ORDEM.forca}, a.id`, leve = `a.id, a.rede, a.inicio, a.fim, a.ativo, a.ativo_em, a.visto, a.nota, a.alcance, a.versoes, a.variacoes, a.anunciante, a.titulo, a.cobra, a.categoria, a.idioma${f.q ? ", a.busca" : ""}${chama === "pagina" ? ", a.total" : ""}`
   const lista = q<Ad>(`with z as materialized (select a.id, row_number() over (order by ${ordem}) as pos ${f.unicos ? `from (select ${leve}, row_number() over (partition by ${chave} order by a.ativo desc, a.versoes desc, a.id) as vez ${VISTA} ${w}) a where a.vez = 1` : `${VISTA} ${w}`} order by pos limit ${v(por + (f.espia ?? 0))}::int offset ${v(Math.max(0, (f.pagina ?? 1) - 1) * por)}::int)
     select ${COLUNAS}, exists(select 1 from guardados g where g.ad = a.id and g.conta = ${eu}) as guardado ${VISTA} join z on z.id = a.id where a.id in (select id from z) order by z.pos`, p)
   const [ads, total] = await Promise.all([lista, soma]); return { ads, total }

@@ -22,5 +22,5 @@ export const TIKTOK_OFICIAL = [...UE, "CH", "NO", "IS", "LI"]
 /** Países em que o TikTok Creative Center mostra os anúncios com melhor desempenho. */
 export const CENTRO = ["AR", "AU", "BR", "CA", "CO", "FR", "DE", "ID", "IT", "JP", "MY", "MX", "NL", "PK", "PH", "RO", "SA", "SG", "ZA", "KR", "ES", "SE", "TH", "TR", "AE", "GB", "US", "VN"]
 export const centroDe = (pais: string) => `https://ads.tiktok.com/business/creativecenter/inspiration/topads/pc/en?period=30&region=${pais}`
-export const nomePais = (c: string) => PAISES[c] ?? c
+export const nomePais = (c: string) => { if (PAISES[c]) return PAISES[c]; try { return new Intl.DisplayNames(["pt-PT"], { type: "region" }).of(c) ?? c } catch { return c } }
 export function paisesDe(regiao: string, pais: string, locais: string[] = PADRAO) { if (pais) return [pais]; if (regiao === "locais") return locais; return REGIOES.find((r) => r.id === regiao)?.paises ?? [] }

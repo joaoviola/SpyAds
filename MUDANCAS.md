@@ -1,5 +1,15 @@
 # Mudanças
 
+## 28 de dezembro de 2026, à tarde
+
+- As imagens e os vídeos da Meta leem-se primeiro do código da página do anúncio, que é rápido. O navegador fica só para os que não o trazem. O Diagnóstico mostra quantos de cada.
+- Explorar e o Painel abrem com vencedores que vendem alguma coisa, em português, inglês e espanhol primeiro.
+- Procurar uma casa de venda usa só o endereço quando o nome é também palavra comum ("temu" quer dizer "há tempo" em polaco). Os anúncios que entraram por esse engano saíram.
+- "Parecidos" já não conta palavras que estão em todo o lado, como "online" ou "curso": sem nada parecido, diz zero.
+- O botão de anúncios novos só aparece na lista geral, e não por cima de uma pesquisa vazia.
+- Quando não há resultados fora da Europa, a mensagem diz o motivo certo: a API grátis da Meta não entrega esses anúncios comerciais.
+- Todos os países aparecem pelo nome.
+
 ## 28 de dezembro de 2026
 
 **Pesquisa**

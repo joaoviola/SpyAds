@@ -75,7 +75,7 @@ export async function pulso() {
   for (const m of await q("select m.* from minas m join contas c on c.id = m.conta where m.ativa and c.ativa and c.eliminada is null order by m.quando = '', m.visto asc nulls first limit 4")) if (ha(170)) await volta(m as Mina, true).catch(() => null)
   if (ha(190)) await verVigias(8, "", 20).catch(() => null)
   await contarVariacoes(null, 1500).catch(() => 0); await avisarVigias().catch(() => 0); await avisarMinas().catch(() => 0)
-  if (ha(215) && (await folga())) { abertas = (await pecas(null, 12, 30_000).catch(() => null))?.feitas ?? 0; await mapear(9).catch(() => 0) }
+  if (ha(215) && (await folga())) { for (let i = 0; i < 6 && ha(235); i++) { const x = await pecas(null, 60, 25_000, false, i ? 0 : 12).catch(() => null); abertas += x?.abertas ?? 0; if (!x?.feitas) break } if (ha(250)) await mapear(9).catch(() => 0) }
   if (ha(265)) await miniaturas((await q("select id from ads where thumb is null and not tentou and ativo order by (inicio <= current_date - 30) desc nulls last, criado desc limit 30")).map((x) => x.id), 30).catch(() => 0)
   await arrumar(); const c = process.cpuUsage(c0); await gravar("cpu", { mes: mes(), s: Math.round((await usoCpu()) + (c.user + c.system) / 1e6 + abertas * 1.5) }); return true
 }
