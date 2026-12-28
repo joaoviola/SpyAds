@@ -16,7 +16,7 @@ def http(p,m="GET",d=None,h={}):
     except urllib.error.HTTPError as e: return e.code,e.read(),e.headers
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path="/usr/bin/google-chrome",args=["--no-sandbox"]); c=b.new_context(viewport={"width":1280,"height":900},accept_downloads=True,user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"); g=c.new_page(); g.set_default_timeout(12000); erros=[]
-    g.on("console",lambda m: erros.append(m.text) if m.type=="error" else None); g.on("pageerror",lambda e: erros.append(str(e)))
+    g.on("console",lambda m: erros.append(m.text) if m.type=="error" else None); g.on("pageerror",lambda e: erros.append(g.url+" "+str(e)))
     # Portas fechadas a quem não entrou
     for r in ["/","/explorar","/ligacoes","/seguranca","/modelos","/contas","/modelos/abc"]: s,_,h=http(r); ve("fechada "+r,s in(307,303) or b"/instalar" in _ ,s)
     for r in ["agenda","anuncio","aparelhos","imagem","ligacoes","links","marca","modelar","partilhar","pastas","publicar","seguranca","vigias","vivo","contas","percurso","modelos","modelo-imagem","modelo-zip","ficheiro","encher","capa"]:

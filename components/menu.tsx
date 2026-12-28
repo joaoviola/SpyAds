@@ -9,6 +9,7 @@ import { lerPedido } from "@/lib/oferta"
 import { Sugestoes } from "./sugestoes"
 import { Tema } from "./tema"
 import { pedir } from "./pedir"
+import { Voltar } from "./voltar"
 const L = 236
 type Item = [string, string, any]
 const PRINCIPAL: Item[] = [["/", "Painel", Dashboard], ["/explorar", "Explorar anúncios", Explore], ["/minerador", "Minerador", TravelExplore], ["/top", "Top da semana", EmojiEvents], ["/operacoes", "Mesma oferta", Layers], ["/funil", "Funil e cloaker", AltRoute], ["/modelos", "As minhas páginas", Description], ["/guardados", "Guardados", Bookmark], ["/vigias", "Alertas", NotificationsNone], ["/relatorio", "Relatório", BarChart], ["/extensao", "Extensão", Extension]]
@@ -61,5 +62,5 @@ export function Moldura({ logo, children, ...q }: Q & { logo: ReactNode; childre
   return <Box data-sem={q.sem.join(" ") || undefined} sx={{ display: { lg: "grid" }, gridTemplateColumns: { lg: `${W}px minmax(0,1fr)` }, minHeight: "100dvh" }}>
     <Drawer variant="permanent" slotProps={{ paper: { component: "aside" } }} sx={{ display: { xs: "none", lg: "block" }, "& .MuiDrawer-paper": { width: W, overflowX: "hidden", position: "sticky", height: "100dvh", border: 0, borderRight: 1, borderColor: "divider", display: "flex", flexDirection: "column" } }}>{lado(curto, true)}</Drawer>
     <Drawer open={a} onClose={() => setA(false)} sx={{ display: { lg: "none" }, "& .MuiDrawer-paper": { width: L, display: "flex", flexDirection: "column" } }}>{lado(false)}</Drawer>
-    <Box sx={{ minWidth: 0 }}><AppBar position="sticky" sx={{ backdropFilter: "blur(8px)", bgcolor: "rgba(var(--mui-palette-background-defaultChannel) / 0.8)" }}><Toolbar sx={{ gap: 1, px: { xs: 1.5, sm: 3 } }}><Suspense><Andamento /><Pesquisa /></Suspense><Tema /></Toolbar></AppBar><Box component="main" sx={{ maxWidth: 1536, mx: "auto", width: "100%", px: { xs: 2, sm: 3.5 }, pt: 2.5, pb: { xs: "calc(6.5rem + env(safe-area-inset-bottom))", lg: 8 } }}>{children}</Box><Rodape menu={() => setA(true)} novas={q.novas} /></Box></Box>
+    <Box sx={{ minWidth: 0 }}><AppBar position="sticky" sx={{ backdropFilter: "blur(8px)", bgcolor: "rgba(var(--mui-palette-background-defaultChannel) / 0.8)" }}><Toolbar sx={{ gap: 1, px: { xs: 1.5, sm: 3 } }}><Suspense><Andamento /><Pesquisa /></Suspense><Tema /></Toolbar></AppBar><Box component="main" sx={{ maxWidth: 1536, mx: "auto", width: "100%", px: { xs: 2, sm: 3.5 }, pt: 2.5, pb: { xs: "calc(6.5rem + env(safe-area-inset-bottom))", lg: 8 } }}><Suspense><Voltar /></Suspense>{children}</Box><Rodape menu={() => setA(true)} novas={q.novas} /></Box></Box>
 }

@@ -34,16 +34,14 @@ export function porque(a: Ad): { bom: boolean; t: string }[] {
   ]
 }
 
-const TELA: Record<string, [string, string]> = { vertical: ["Reels e Stories", "A peça é ao alto, enche o ecrã do telemóvel."], retrato: ["Feed do telemóvel", "A peça é um pouco mais alta do que larga, a forma que ocupa mais feed."], quadrado: ["Feed", "A peça é quadrada, serve o feed e o Marketplace."], horizontal: ["Feed do computador e vídeos", "A peça é larga."] }
 const NREDE: Record<string, string> = { facebook: "Facebook", instagram: "Instagram", messenger: "Messenger", threads: "Threads", audience_network: "Audience Network", marketplace: "Marketplace", tiktok: "TikTok" }
 export interface Linha { t: string; v: string; nota?: string; falta?: boolean }
 /** A estratégia do concorrente, linha a linha, como um professor a explicaria. O que a rede não publica diz-se que não se sabe. */
 export function estrategia(a: Ad, casas: string[], loja: string): { linhas: Linha[]; seu: string[] } {
-  const x = analisar(a), d = a.detalhes, eu = !!d.em, redes = a.plataformas.map((r) => NREDE[r] ?? r), tela = TELA[a.tela], idades = d.faixas || "", mulheres = (d.idades ?? []).reduce((s, i) => s + i[1], 0), homens = (d.idades ?? []).reduce((s, i) => s + i[2], 0), topo = [...(d.idades ?? [])].sort((p, q) => q[1] + q[2] - p[1] - p[2])[0], quem = mulheres + homens ? `${Math.round((Math.max(mulheres, homens) / (mulheres + homens)) * 100)}% de quem viu são ${mulheres >= homens ? "mulheres" : "homens"}` : ""
+  const x = analisar(a), d = a.detalhes, eu = !!d.em, redes = a.plataformas.map((r) => NREDE[r] ?? r), idades = d.faixas || "", mulheres = (d.idades ?? []).reduce((s, i) => s + i[1], 0), homens = (d.idades ?? []).reduce((s, i) => s + i[2], 0), topo = [...(d.idades ?? [])].sort((p, q) => q[1] + q[2] - p[1] - p[2])[0], quem = mulheres + homens ? `${Math.round((Math.max(mulheres, homens) / (mulheres + homens)) * 100)}% de quem viu são ${mulheres >= homens ? "mulheres" : "homens"}` : ""
   const longe = "Só se publica para anúncios vistos na Europa e no Reino Unido."
   const linhas: Linha[] = [
     { t: "Onde corre", v: redes.length === 1 ? `Só no ${redes[0]}` : redes.slice(0, -1).join(", ") + (redes.length > 1 ? ` e ${redes.at(-1)}` : ""), nota: redes.length === 1 ? "Escolheu uma rede à mão: sabe onde está o cliente dele." : "Deixa a rede distribuir. É o que se usa quando ainda se procura o melhor sítio, ou quando o orçamento é grande." },
-    tela ? { t: "Feito para", v: tela[0], nota: `${tela[1]} Lê-se pela forma da peça: a rede não publica o posicionamento exato.` } : { t: "Feito para", v: "Por ver", nota: "Ainda não tenho a imagem deste anúncio.", falta: true },
     d.publico ? { t: "Público", v: d.publico[0].toUpperCase() + d.publico.slice(1), nota: quem ? `${quem}.` : undefined } : { t: "Público", v: eu ? "A rede não publicou" : "Por ver", nota: eu ? longe : `Ainda não foi pedido à rede. ${longe}`, falta: true },
     ...(idades ? [{ t: "Idades escolhidas", v: idades }] : topo ? [{ t: "Quem mais viu", v: `${topo[0]} anos`, nota: "A idade a que a rede mais o mostrou." }] : []),
     { t: "Interesses", v: d.lista ? "Usa uma lista própria de clientes" : "Não são publicados", nota: d.lista ? "Está a falar com quem já o conhece, ou com pessoas parecidas." : "Nem a Meta nem o TikTok mostram os interesses escolhidos. Comece com público aberto e deixe o texto e a imagem escolherem as pessoas.", falta: !d.lista },

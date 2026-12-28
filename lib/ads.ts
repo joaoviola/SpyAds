@@ -135,7 +135,7 @@ function monta(f: Filtro, conta: string) {
   if (f.vigia) onde.push(`exists(select 1 from novidades n join vigias w on w.id = n.vigia where n.ad = a.id and n.vigia = ${v(f.vigia)} and w.conta = ${v(conta)})`)
   return { p, v, w: onde.length ? `where ${onde.join(" and ")}` : "", chave: f.unicos ? UM : "a.id" }
 }
-const DIMENSOES = { plataforma: "a.cobra", feito: "a.feito", pais: "a.paises", formato: "array[a.formato]", dominio: "array(select distinct z from unnest(a.dominio || a.sites) z)", anunciante: "array[a.rede || ':' || a.anunciante_id]", categoria: `array[a.categoria] || case when a.categoria in ('fisico', 'outro') and a.cobra && '{${DROP.join(",")}}'::text[] then array['dropshipping'] else '{}'::text[] end` }
+const DIMENSOES = { tela: "array[case when a.tela in ('retrato', 'quadrado') then 'feed' when a.tela in ('vertical', 'horizontal') then a.tela else '' end]", plataforma: "a.cobra", feito: "a.feito", pais: "a.paises", formato: "array[a.formato]", dominio: "array(select distinct z from unnest(a.dominio || a.sites) z)", anunciante: "array[a.rede || ':' || a.anunciante_id]", categoria: `array[a.categoria] || case when a.categoria in ('fisico', 'outro') and a.cobra && '{${DROP.join(",")}}'::text[] then array['dropshipping'] else '{}'::text[] end` }
 /** Conta na base, com a mesma regra da lista que cada linha abre. */
 export async function contarPor(f: Filtro, conta: string, d: keyof typeof DIMENSOES, max = 6): Promise<{ k: string; n: number; nome: string }[]> {
   const { p, v, w, chave } = monta(d === "anunciante" ? { ...f, unicos: false } : f, conta)

@@ -2,6 +2,13 @@
 
 ## 28 de dezembro de 2026
 
+**Cartões e navegação**
+- Cada anúncio, em todas as redes, abre com a fotografia e o nome da página, "Patrocinado", o estado, as plataformas, a data de publicação e a identificação na biblioteca oficial.
+- As variações e os criativos têm uma faixa de cor própria, no cartão, na página do anúncio e no Minerador.
+- Botão Voltar em todo o sistema: leva ao sítio de onde se veio, com os mesmos filtros, a mesma página e a mesma altura.
+- Clicar na imagem abre o anúncio.
+- O relatório de cada anúncio diz onde está a rodar: redes confirmadas, e feed, Stories ou Reels como provável, lido pela forma de todas as peças. O relatório geral soma o posicionamento.
+
 **Classificação e números**
 - Seis classificações, só pelos dias confirmados no ar. Um anúncio que deixámos de ver não continua a somar dias.
 - Histórico por anúncio: primeira vez que o vimos, última confirmação, classificação atual e a mais alta.
