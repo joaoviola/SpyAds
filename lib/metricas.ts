@@ -2,7 +2,7 @@ import type { Ad } from "./ads"
 /** O que se sabe de cada número e de onde vem. Um número que a fonte não dá fica escrito como tal: nunca vira zero, nem se troca por outro parecido. */
 export const FONTE = "Dados da fonte", ESTIMATIVA = "Estimativa", FALTA = "Não disponibilizado pela fonte", CALCULADO = "Calculado"
 export type Origem = typeof FONTE | typeof ESTIMATIVA | typeof FALTA | typeof CALCULADO
-export type IdMetrica = "gostos" | "comentarios" | "partilhas" | "visualizacoes" | "impressoes" | "alcance" | "investimento" | "variacoes"
+export type IdMetrica = "gostos" | "partilhas" | "visualizacoes" | "impressoes" | "alcance" | "investimento" | "variacoes"
 export interface Metrica { id: IdMetrica; nome: string; v: string | null; curto: string | null; origem: Origem; nota: string }
 const curto = (n: number) => (n >= 1e6 ? `${(n / 1e6).toLocaleString("pt-PT", { maximumFractionDigits: 1 })} M` : n >= 1e4 ? `${Math.round(n / 1e3).toLocaleString("pt-PT")} mil` : n.toLocaleString("pt-PT")), todo = (n: number) => n.toLocaleString("pt-PT")
 /** "1K-10K" → "1 mil a 10 mil". Um intervalo continua a ser um intervalo. */
@@ -13,7 +13,6 @@ export function metricas(a: Pick<Ad, "rede" | "origem" | "alcance" | "versoes" |
   const centro = a.nota > 0, nivel = /high/i.test(d.orcamento ?? "") ? "Alto" : /medium/i.test(d.orcamento ?? "") ? "Médio" : /low/i.test(d.orcamento ?? "") ? "Baixo" : ""
   return [
     M("gostos", "Gostos", centro ? d.gostos : null, FONTE, "TikTok Creative Center"),
-    M("comentarios", "Comentários", centro ? d.comentarios : null, FONTE, "TikTok Creative Center"),
     M("partilhas", "Partilhas", centro ? d.partilhas : null, FONTE, "TikTok Creative Center"),
     M("visualizacoes", "Visualizações", null, FONTE, ""),
     M("impressoes", "Impressões", d.impressoes, ESTIMATIVA, "Intervalo publicado pela Meta"),

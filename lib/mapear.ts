@@ -1,4 +1,5 @@
 import "server-only"
+import sharp from "sharp"
 import { PLATAFORMAS, dominioDe } from "./classificar"
 import { q } from "./db"
 import { abrirBruto, percurso, type Destino } from "./links"
@@ -18,6 +19,8 @@ export const apontar = (ids: string[], ds: Destino[]) => q("update ads set cobra
 async function capaDaPagina(id: string, u: string) {
   if (!/^https:/.test(u) || !(await q("select 1 from ads where id = $1 and rede = 'meta' and thumb is null and jsonb_array_length(media) = 0", [id])).length) return
   const r = await abrirBruto(u, { max: 4_000_000, aceita: "image/*" }); if (r.estado !== 200 || r.cheio || !/^image\/(jpe?g|png|webp|avif)/.test(r.tipo)) return
+  // Um ícone esticado é pior do que o texto do anúncio.
+  const m = await sharp(r.corpo).metadata(); if ((m.width ?? 0) < 300 || (m.height ?? 0) < 200) return
   await q("update ads set thumb = $2, capa_pagina = true, tentou = true where id = $1 or (rede = 'meta' and thumb is null and jsonb_array_length(media) = 0 and oferta <> '' and oferta = (select oferta from ads where id = $1))", [id, (await tratar(r.corpo)).thumb])
 }
 const POR = "a.ativo and (a.link <> '' or a.dominio <> '') and (a.mapeado is null or a.mapeado < now() - interval '10 days') and a.dominio !~* '(^|[.])(wa[.]me|whatsapp[.]com|m[.]me|t[.]me|play[.]google[.]com|apps[.]apple[.]com)$'"

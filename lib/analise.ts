@@ -29,10 +29,8 @@ export function porque(a: Ad): { bom: boolean; t: string }[] {
   // Cada sinal conta por si. Ter uma só versão não é um defeito, e ter muitas não sobe a classificação.
   return [
     { bom: a.pontos >= 3, t: !a.inicio ? "A fonte não diz desde quando corre." : !a.ativo ? `Está parado. Correu ${d} ${d === 1 ? "dia" : "dias"}.` : `${d === 0 ? "Começou hoje" : `${d} ${d === 1 ? "dia" : "dias"} no ar`}. O nível ${nivel(a.pontos).nome} vai de ${nivel(a.pontos).dias}.` },
-    ...(a.versoes > 1 ? [{ bom: true, t: `${a.versoes} variações do mesmo criativo.` }] : []),
     ...(n ? [{ bom: n >= 10, t: `A página tem ${n.toLocaleString("pt-PT")} ${n === 1 ? "anúncio" : "anúncios"} no ar.` }] : []),
     ...(a.plataformas.length > 1 ? [{ bom: true, t: `Corre em ${a.plataformas.length} redes.` }] : []), ...(a.paises.length > 1 ? [{ bom: true, t: `Visto em ${a.paises.length} países.` }] : []),
-    ...((a.alcance ?? 0) > 0 ? [{ bom: a.alcance! >= 100000, t: `Alcançou ${a.alcance!.toLocaleString("pt-PT")} pessoas${a.rede === "tiktok" ? " ou mais" : ""}, segundo a rede.` }] : []),
   ]
 }
 
@@ -47,7 +45,7 @@ export function estrategia(a: Ad, casas: string[], loja: string): { linhas: Linh
     { t: "Onde corre", v: redes.length === 1 ? `Só no ${redes[0]}` : redes.slice(0, -1).join(", ") + (redes.length > 1 ? ` e ${redes.at(-1)}` : ""), nota: redes.length === 1 ? "Escolheu uma rede à mão: sabe onde está o cliente dele." : "Deixa a rede distribuir. É o que se usa quando ainda se procura o melhor sítio, ou quando o orçamento é grande." },
     tela ? { t: "Feito para", v: tela[0], nota: `${tela[1]} Lê-se pela forma da peça: a rede não publica o posicionamento exato.` } : { t: "Feito para", v: "Por ver", nota: "Ainda não tenho a imagem deste anúncio.", falta: true },
     d.publico ? { t: "Público", v: d.publico[0].toUpperCase() + d.publico.slice(1), nota: quem ? `${quem}.` : undefined } : { t: "Público", v: eu ? "A rede não publicou" : "Por ver", nota: eu ? longe : `Ainda não foi pedido à rede. ${longe}`, falta: true },
-    ...(idades ? [{ t: "Idades escolhidas", v: idades }] : topo ? [{ t: "Quem mais viu", v: `${topo[0]} anos`, nota: "A idade que a rede acabou por preferir. Costuma ser a que mais compra." }] : []),
+    ...(idades ? [{ t: "Idades escolhidas", v: idades }] : topo ? [{ t: "Quem mais viu", v: `${topo[0]} anos`, nota: "A idade a que a rede mais o mostrou." }] : []),
     { t: "Interesses", v: d.lista ? "Usa uma lista própria de clientes" : "Não são publicados", nota: d.lista ? "Está a falar com quem já o conhece, ou com pessoas parecidas." : "Nem a Meta nem o TikTok mostram os interesses escolhidos. Comece com público aberto e deixe o texto e a imagem escolherem as pessoas.", falta: !d.lista },
     ...(d.objetivo ? [{ t: "Objetivo da campanha", v: d.objetivo }] : []),
     { t: "Como abre", v: x.gancho ? `"${x.gancho}"` : "Sem texto", nota: x.angulos.length ? `Vende por: ${x.angulos.join(", ").toLowerCase()}.` : undefined },

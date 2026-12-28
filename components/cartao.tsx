@@ -52,3 +52,10 @@ export function Preparar({ l }: { l: { id: string; tem: boolean; n: number }[] }
   }, [l])
   return null
 }
+
+/** Vai buscar a imagem do site dos anúncios que estão à vista e não a têm. Cada punhado aparece assim que chega. */
+export function Imagens({ ids }: { ids: string[] }) {
+  const r = useRouter(), ja = useRef(new Set<string>()), k = ids.join()
+  useEffect(() => { let vivo = true; void (async () => { const l = ids.filter((x) => !ja.current.has(x)); for (let i = 0; i < l.length && vivo; i += 7) { const vez = l.slice(i, i + 7); for (const x of vez) ja.current.add(x); const j = await pedir("mapear", { ids: vez }).catch(() => null); if (!j) return; if (vivo && j.feitos) r.refresh() } })(); return () => { vivo = false } }, [k]) // eslint-disable-line
+  return null
+}

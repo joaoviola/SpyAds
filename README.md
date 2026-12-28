@@ -14,7 +14,7 @@
 
 | | |
 |---|---|
-| **Explorar** | Cada rede só com o que é dela: Facebook, Instagram, TikTok, Threads, Audience Network e Marketplace. Um toque junta os que correm em várias. |
+| **Explorar** | Cada separador mostra tudo o que corre nessa rede: Facebook, Instagram, TikTok, Threads e Audience Network. Um filtro deixa só os exclusivos. |
 | **Seis classificações** | Em teste (1 a 14 dias), Em observação (15 a 29), Promissor (30 a 44), Validado (45 a 89), Vencedor (90 a 179) e Altamente vencedor (180 ou mais). Só contam os dias confirmados no ar. Tempo no ar não é lucro, e o sistema di-lo. |
 | **Números com origem** | Gostos, comentários, partilhas, visualizações, impressões, alcance, investimento e variações. Cada um diz se é da fonte, uma estimativa, ou não disponibilizado. Nunca se inventa, nem se troca por zero. |
 | **Sempre a crescer** | Traz anúncios em segundo plano de dez em dez minutos e avisa quando entram novos. |

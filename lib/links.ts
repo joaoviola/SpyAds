@@ -61,7 +61,9 @@ export function clicaveis(h: string, u: string): [string, string][] {
 }
 const casaDe = (u: string) => { const d = dominioDe(u); return PLATAFORMAS.find((p) => p.dominios.some((c) => !c.includes("/") && (d === c || d.endsWith("." + c)))) }
 /** A imagem com que a própria página se apresenta quando é partilhada. */
-const imagemDe = (h: string, u: string) => { const t = h.slice(0, 200_000).match(/<meta\b[^<>]{0,1200}>/gi)?.find((x) => /(?:property|name)=["'](?:og:image(?::secure_url)?|twitter:image)["']/i.test(x)), c = t && /content=["']([^"']{5,1000})/i.exec(t)?.[1]; try { return c ? new URL(c.replace(/&amp;/g, "&"), u).href : "" } catch { return "" } }
+const imagemDe = (h: string, u: string) => { const t = h.slice(0, 200_000).match(/<meta\b[^<>]{0,1200}>/gi)?.find((x) => /(?:property|name)=["'](?:og:image(?::secure_url)?|twitter:image)["']/i.test(x)), c = (t && /content=["']([^"']{5,1000})/i.exec(t)?.[1])
+  // Sem imagem de partilha, serve a primeira fotografia da página que não seja logótipo nem ícone.
+  || (h.match(/<img\b[^<>]{0,1500}>/gi) ?? []).slice(0, 30).map((x) => (/\s(?:data-src|src)=["'](?!data:)([^"']{5,1000})/i.exec(x)?.[1] ?? "")).find((x) => /\.(jpe?g|png|webp)(\?|$)/i.test(x) && !/logo|icon|favicon|badge|flag|avatar|pixel|sprite/i.test(x)); try { return c ? new URL(c.replace(/&amp;/g, "&"), u).href : "" } catch { return "" } }
 export function lerPagina(h: string, u: string, servidor = "") {
   const d = dominioDe(u), tem = (r: RegExp) => r.test(h) || r.test(servidor)
   const T: [string, boolean][] = [["Shopify", tem(/cdn\.shopify\.com|shopify/i)], ["WooCommerce", tem(/woocommerce/i)], ["WordPress", tem(/wp-content|wp-includes/i)], ["Elementor", tem(/elementor/i)], ["Lovable", d.endsWith("lovable.app") || tem(/lovable-uploads|gptengineer/i)], ["Vercel", d.endsWith("vercel.app") || /vercel/i.test(servidor)], ["Next.js", tem(/__NEXT_DATA__|\/_next\/static/)], ["Netlify", d.endsWith("netlify.app") || /netlify/i.test(servidor)], ["Wix", tem(/static\.wixstatic\.com/i)], ["Webflow", tem(/data-wf-page|webflow\.js/i)], ["Framer", tem(/framerusercontent/i)], ["GreatPages", tem(/greatpages/i)], ["Atomicat", tem(/atomicat/i)], ["ClickFunnels", tem(/clickfunnels/i)], ["Systeme", tem(/systeme\.io/i)], ["InLead", tem(/inlead/i)], ["Typeform", tem(/typeform\.com/i)], ["Cloudflare", /cloudflare/i.test(servidor)]]
@@ -118,8 +120,8 @@ export function tipoDe(u: string, p?: { precos: string[]; pagamento: string[] })
   if (QUIZ.test(c) || g?.grupo === "quiz") return "quiz"; if (PAGA.test(c) || (g && ["br", "gringa"].includes(g.grupo)) || /^(pay|checkout|pagar|secure|seguro|buy)\./i.test(dominioDe(u))) return "pagamento"
   return p && (p.precos.length || p.pagamento.length) ? "venda" : "pagina"
 }
-export interface Passo { url: string; dominio: string; titulo: string; estado: number; tipo: Tipo; precos: string[]; nivel: number; casas?: string[]; botao?: string }
-export interface Destino { fim: string; dominio: string; titulo: string; estado: number; tipo: Tipo; versoes: string[]; entradas: string[]; passos: Inspecao["passos"]; sinais: string[]; tecnologia: string[]; pagamento: string[]; precos: string[]; pixels: string[]; imagem?: string; funil: Passo[]; mapa: string[]; disfarce: { url: string; titulo: string } | null; verificado?: boolean; casas?: string[]; erro?: string }
+export interface Passo { url: string; dominio: string; titulo: string; estado: number; tipo: Tipo; precos: string[]; nivel: number; casas?: string[]; botao?: string; nota?: string }
+export interface Destino { fim: string; dominio: string; titulo: string; estado: number; tipo: Tipo; versoes: string[]; entradas: string[]; passos: Inspecao["passos"]; sinais: string[]; tecnologia: string[]; pagamento: string[]; precos: string[]; pixels: string[]; imagem?: string; botoes?: { t: string; u: string; tipo: Tipo }[]; funil: Passo[]; mapa: string[]; disfarce: { url: string; titulo: string } | null; verificado?: boolean; casas?: string[]; erro?: string }
 /** A página que se mostra a quem verifica e a que se mostra aos clientes são a mesma? */
 export const diferentes = (a: Inspecao, b: Inspecao) => dominioDe(a.fim) !== dominioDe(b.fim) || (semMarcas(a.fim) !== semMarcas(b.fim) && a.titulo !== b.titulo) || (a.titulo !== b.titulo && Math.abs(a.palavras - b.palavras) > Math.max(80, b.palavras * 0.5))
 /** Ofertas que o site tem mas que só se veem depois de comprar: upsell, downsell, outras páginas de venda. O resto do mapa do site não interessa a ninguém. */
@@ -128,6 +130,17 @@ async function mapaDe(u: string): Promise<string[]> {
   let l = await le(`${o}/sitemap.xml`); const outro = l.find((x) => /page[^/]*\.xml(\?|$)/i.test(x)) ?? l.find((x) => /\.xml(\?|$)/.test(x)); if (outro && dominioDe(outro) === dominioDe(o)) l = [...l.filter((x) => !/\.xml(\?|$)/.test(x)), ...(await le(outro))]
   const loja = l.filter((x) => /\/products?\//.test(x)).length > 6, boa = (x: string) => { const t = tipoDe(x), c = new URL(x).pathname; return ["upsell", "downsell", "extra", "pagamento", "quiz", "fim"].includes(t) || (!loja && VENDA.test(c)) }
   return [...new Set(l.filter((x) => pisavel(x) && dominioDe(x) === dominioDe(o) && semMarcas(x) !== semMarcas(u) && boa(x)))].slice(0, 15)
+}
+/** Põe um produto no carrinho, como quem vai comprar, e vê a que pagamento chega. Pára aí: não preenche dados, não paga e não encomenda nada. Só em lojas Shopify, que têm um endereço público para isto. */
+async function irAoPagamento(ini: Inspecao): Promise<Passo[]> {
+  if (!ini.tecnologia.includes("Shopify")) return []
+  const o = new URL(ini.fim).origin, produto = /\/products\/[^/?#]+/.test(ini.fim) ? ini.fim : (ini.dentro ?? []).find((x) => /\/products\/[^/?#]+/.test(x)); if (!produto) return []
+  const nome = /\/products\/([^/?#]+)/.exec(produto)![1], v = await abrirPagina(`${o}/products/${nome}.js`, 900_000, true).catch(() => null); let j: any = null; try { j = v?.estado === 200 ? JSON.parse(v.html) : null } catch { /* a loja não o publica */ }
+  const x = (j?.variants ?? []).find((y: any) => y?.available) ?? j?.variants?.[0], id = String(x?.id ?? ""); if (!/^\d{5,20}$/.test(id)) return []
+  const r: Passo[] = []; if (semMarcas(produto) !== semMarcas(ini.fim)) r.push({ url: `${o}/products/${nome}`, dominio: ini.dominio, titulo: String(j.title ?? "").slice(0, 200), estado: 200, tipo: "venda", precos: [], nivel: 1, casas: ["shopify"] })
+  const c = await guardada(`${o}/cart/${id}:1`, false, true).catch(() => null), chegou = c && /\/checkouts?\//.test(c.fim)
+  r.push({ url: chegou ? c.fim.split("?")[0] : `${o}/cart/${id}:1`, dominio: chegou ? c.dominio : ini.dominio, titulo: chegou ? "Finalizar a compra" : "Carrinho com o produto", estado: c?.estado ?? 200, tipo: "pagamento", precos: c?.precos.slice(0, 3) ?? [], nivel: 2, casas: [...new Set(["shopify", ...(c?.casas ?? [])])], botao: "Adicionar ao carrinho", nota: `Simulei a compra com ${String(j.title ?? "um produto").slice(0, 80)} no carrinho. Não preenchi dados nem paguei.` })
+  return r
 }
 /** O funil como um cliente o percorre: carrega-se nos botões de compra, nas conversas e nos quizzes, e em cada página nova volta-se a procurar o botão seguinte, até quatro passos. */
 async function funilDe(ini: Inspecao, max = 8): Promise<Passo[]> {
@@ -147,9 +160,12 @@ async function funilDe(ini: Inspecao, max = 8): Promise<Passo[]> {
       } catch { if (certo) r.push({ ...base, estado: 0 }) }
     }))
   }
+  for (const x of await irAoPagamento(ini).catch(() => [])) if (!r.some((y) => semMarcas(y.url) === semMarcas(x.url))) r.push(x)
   if (ini.carrinho && !r.some((x) => x.tipo === "pagamento")) r.push({ url: `${new URL(ini.fim).origin}/cart`, dominio: ini.dominio, titulo: "Carrinho e pagamento na própria loja", estado: 200, tipo: "pagamento", precos: [], nivel: 1, casas: [] })
   const ordem: Tipo[] = ["quiz", "venda", "pagina", "conversa", "app", "pagamento", "upsell", "downsell", "extra", "fim"]; return r.sort((a, b) => a.nivel - b.nivel || ordem.indexOf(a.tipo) - ordem.indexOf(b.tipo))
 }
+/** Os botões que levam a comprar, a falar ou a avançar, com o sítio para onde cada um vai. */
+const botoesDe = (x: Inspecao) => { const v = new Set<string>(); return (x.botoes ?? []).filter(([u, t]) => t && !SOCIAIS.test(dominioDe(u)) && (CHAMA.test(t) || tipoDe(u) !== "pagina")).filter(([u, t]) => { const k = t.toLowerCase() + semMarcas(u); return v.has(k) ? false : !!v.add(k) }).slice(0, 6).map(([u, t]) => ({ t, u, tipo: tipoDe(u) })) }
 /** O caminho inteiro de um anúncio: as ligações de todas as versões, a página oficial de cada uma e o funil que vem depois. */
 export async function percurso(versoes: { id: string; links: string[]; link: string; dominio: string }[], fundo = true) {
   const por = new Map<string, { u: string; ids: Set<string> }>(); const sem: string[] = []
@@ -168,7 +184,7 @@ export async function percurso(versoes: { id: string; links: string[]; link: str
   const p0 = ds[0]; if (fundo && p0 && !p0[1].erro && (lidas.get(p0[0])?.palavras ?? 99) < 40 && tipoDe(p0[1].fim) !== "conversa") try {
     const { lerPaginaViva } = await import("./navegador"), { lida } = await lerPaginaViva(p0[1].fim, true); if (!lida.erro) { const x = lerPagina(lida.html, lida.url || p0[1].fim), r = lidas.get(p0[0])!, junto: Inspecao = { ...r, ...x, fim: lida.url || r.fim, dominio: dominioDe(lida.url || r.fim), titulo: lida.titulo || r.titulo, tecnologia: [...new Set([...r.tecnologia, ...x.tecnologia])], pixels: [...new Set([...r.pixels, ...x.pixels])] }; lidas.set(p0[0], junto); Object.assign(p0[1], { casas: [...new Set([...(r.casas ?? []), ...(x.casas ?? [])])], fim: junto.fim, dominio: junto.dominio, titulo: junto.titulo, pagamento: junto.pagamento, precos: junto.precos, pixels: junto.pixels, tecnologia: junto.tecnologia, tipo: tipoDe(junto.fim, junto), sinais: p0[1].sinais.filter((s) => !/muito pouco texto/.test(s)) }) }
   } catch { /* fica com o que já se sabia */ }
-  await Promise.all(ds.slice(0, 3).filter(([, d]) => !d.erro).map(async ([k, d]) => { const [f, m] = await Promise.all([funilDe(lidas.get(k)!).catch(() => []), !fundo || ALUGADAS.test(d.dominio) ? [] : mapaDe(d.fim).catch(() => [])]); d.funil = f; d.mapa = m.filter((x) => !f.some((y) => semMarcas(y.url) === semMarcas(x))) }))
+  await Promise.all(ds.slice(0, 3).filter(([, d]) => !d.erro).map(async ([k, d]) => { const [f, m] = await Promise.all([funilDe(lidas.get(k)!).catch(() => []), !fundo || ALUGADAS.test(d.dominio) ? [] : mapaDe(d.fim).catch(() => [])]); d.funil = f; d.botoes = botoesDe(lidas.get(k)!); d.mapa = m.filter((x) => !f.some((y) => semMarcas(y.url) === semMarcas(x))) }))
   for (const [, d] of ds) if (d.disfarce) d.sinais = [...new Set(["Esta ligação mostra uma página a quem verifica e outra aos clientes. A oficial é a que os clientes veem.", ...d.sinais])]
   const l = ds.map((x) => x[1]); return { versoes: versoes.length, ligacoes: todas.length, vistas: lista.length, semLigacao: sem, mesmo: l.length === 1 && !l[0].erro && !sem.length, destinos: l }
 }

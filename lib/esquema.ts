@@ -1,5 +1,5 @@
 import { GUARDIAO_SQL } from "./guardiao/esquema"
-export const VERSAO = "12"
+export const VERSAO = "13"
 /** Pode correr-se quantas vezes for preciso. */
 export const SQL = `
 create table if not exists definicoes (nome text primary key, valor jsonb not null);
@@ -69,7 +69,7 @@ create table if not exists gastos (dia date not null default current_date, fonte
 create table if not exists partilhas (chave text primary key, id text not null unique, conta text not null references contas(id) on delete cascade, ad text not null references ads(id) on delete cascade, nota text not null default '', em timestamptz not null default now(), expira timestamptz not null);
 create table if not exists inspecoes (url text primary key, dados jsonb not null, em timestamptz not null default now());
 -- Páginas lidas antes de se saber distinguir um botão de uma peça do site: voltam a ser lidas.
-delete from inspecoes where dados ? 'saidas' and not dados ? 'botoes';
+delete from inspecoes where dados ? 'saidas' and not dados ? 'imagem';
 update ads set mapeado = null where mapeado is not null and rede = 'meta' and thumb is null;
 -- Páginas capturadas e editáveis. Cada uma é só da conta que a fez.
 create table if not exists modelos (id text primary key, conta text not null references contas(id) on delete cascade, nome text not null, origem text not null default '', ad text references ads(id) on delete set null, marca text not null default '', html text not null, css text not null default '', atributos jsonb not null default '{}', inicial text not null, modelado boolean not null default false, em timestamptz not null default now(), mudado timestamptz not null default now());

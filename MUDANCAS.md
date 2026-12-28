@@ -23,6 +23,12 @@
 - A Meta aprovou a conta: a recolha automática traz agora também anúncios do Facebook e do Instagram vistos na Europa e no Reino Unido, com os países e as idades de quem os viu.
 - A Meta não envia a imagem do anúncio por esta porta. O cartão mostra a do site do anunciante e diz que é essa; a do anúncio abre em "Ver original".
 
+- Cada separador (Facebook, Instagram, Threads, Audience Network) mostra tudo o que corre nessa rede. "Só nesta rede" passou para os filtros.
+- Sem imagem, o cartão mostra o anúncio como foi escrito, em vez de um quadrado vazio.
+- A lista já não se apaga ao mudar de rede, de página ou de filtro: fica a anterior até a nova estar pronta.
+- Os números que a rede não dá deixaram de ocupar linhas: uma só frase diz quais são.
+- Funil: botões da página principal com o destino de cada um. Nas lojas Shopify, simula a compra até à página de pagamento, sem preencher dados nem pagar.
+
 **Páginas**
 - Redes em primeiro lugar no Top, no Relatório e em Mesma oferta, com as quatro à vista no telemóvel.
 - Mesma oferta com prévia, países, tempo no ar e por onde cobra. Alertas com os últimos anúncios.
