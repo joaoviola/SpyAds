@@ -15,6 +15,7 @@
 - As páginas seguidas também avisam quando lançam.
 
 **Recolha**
+- Arranca pelas tarefas da Vercel, uma por cada hora do dia. O GitHub fica de reserva.
 - Uma leva grande por hora, até cerca de seis mil anúncios da Meta, em vez de muitas pequenas. Cabe nos limites grátis da base e do alojamento, e o Diagnóstico mostra o gasto.
 - Novos dados da Meta: idades e locais escolhidos e quem paga, quando ela os publica.
 

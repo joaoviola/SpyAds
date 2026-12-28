@@ -1,1 +1,102 @@
-{ "$schema": "https://openapi.vercel.sh/vercel.json", "framework": "nextjs", "crons": [{ "path": "/api/agenda", "schedule": "17 5 * * *" }] }
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "crons": [
+    {
+      "path": "/api/agenda",
+      "schedule": "17 5 * * *"
+    },
+    {
+      "path": "/api/pulso",
+      "schedule": "5 0 * * *"
+    },
+    {
+      "path": "/api/pulso",
+      "schedule": "12 1 * * *"
+    },
+    {
+      "path": "/api/pulso",
+      "schedule": "19 2 * * *"
+    },
+    {
+      "path": "/api/pulso",
+      "schedule": "26 3 * * *"
+    },
+    {
+      "path": "/api/pulso",
+      "schedule": "33 4 * * *"
+    },
+    {
+      "path": "/api/pulso",
+      "schedule": "47 6 * * *"
+    },
+    {
+      "path": "/api/pulso",
+      "schedule": "54 7 * * *"
+    },
+    {
+      "path": "/api/pulso",
+      "schedule": "11 8 * * *"
+    },
+    {
+      "path": "/api/pulso",
+      "schedule": "18 9 * * *"
+    },
+    {
+      "path": "/api/pulso",
+      "schedule": "25 10 * * *"
+    },
+    {
+      "path": "/api/pulso",
+      "schedule": "32 11 * * *"
+    },
+    {
+      "path": "/api/pulso",
+      "schedule": "39 12 * * *"
+    },
+    {
+      "path": "/api/pulso",
+      "schedule": "46 13 * * *"
+    },
+    {
+      "path": "/api/pulso",
+      "schedule": "53 14 * * *"
+    },
+    {
+      "path": "/api/pulso",
+      "schedule": "10 15 * * *"
+    },
+    {
+      "path": "/api/pulso",
+      "schedule": "17 16 * * *"
+    },
+    {
+      "path": "/api/pulso",
+      "schedule": "24 17 * * *"
+    },
+    {
+      "path": "/api/pulso",
+      "schedule": "31 18 * * *"
+    },
+    {
+      "path": "/api/pulso",
+      "schedule": "38 19 * * *"
+    },
+    {
+      "path": "/api/pulso",
+      "schedule": "45 20 * * *"
+    },
+    {
+      "path": "/api/pulso",
+      "schedule": "52 21 * * *"
+    },
+    {
+      "path": "/api/pulso",
+      "schedule": "9 22 * * *"
+    },
+    {
+      "path": "/api/pulso",
+      "schedule": "16 23 * * *"
+    }
+  ]
+}

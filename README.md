@@ -95,7 +95,7 @@ Dentro do sistema, em **Conta › Próximos passos**, está tudo por ordem, com 
 
 ## Recolha automática
 
-O ficheiro `.github/workflows/recolher.yml` chama `/api/pulso` duas vezes por hora. Não usa chaves: o próprio site decide quando pode voltar a recolher, e não faz mais do que uma leva por hora. Se o seu endereço for outro, crie no GitHub, em **Settings › Secrets and variables › Actions › Variables**, a variável `SITE` com ele. O GitHub pode atrasar uns minutos, e desliga o horário se o repositório passar 60 dias sem mudanças.
+A recolha arranca de hora a hora pelas tarefas da Vercel (`vercel.json`: uma por cada hora do dia, porque no plano grátis cada tarefa só corre uma vez por dia). O ficheiro `.github/workflows/recolher.yml` chama `/api/pulso` duas vezes por hora. Não usa chaves: o próprio site decide quando pode voltar a recolher, e não faz mais do que uma leva por hora. Se o seu endereço for outro, crie no GitHub, em **Settings › Secrets and variables › Actions › Variables**, a variável `SITE` com ele. O GitHub pode atrasar uns minutos, e desliga o horário se o repositório passar 60 dias sem mudanças.
 
 Se uma rede falhar a meio, o que chegou fica guardado e marcado como parcial, e a recolha seguinte continua dali.
 
