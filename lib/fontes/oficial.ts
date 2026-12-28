@@ -44,7 +44,13 @@ let tk: { t: string; ate: number; de: string } | null = null
 export async function tokenTikTok() {
   const k = await segredo("tiktok_key"), s = await segredo("tiktok_secret"); if (!k || !s) throw new Aviso("Falta ligar a conta do TikTok. Está em Ligações.", 412)
   if (tk && tk.ate > Date.now() && tk.de === k + s) return tk.t
+  // Várias recolhas ao mesmo tempo pedem um só acesso: o TikTok recusa pedidos em simultâneo.
+  return (aPedir ??= novoToken(k, s).finally(() => { aPedir = null }))
+}
+let aPedir: Promise<string> | null = null
+async function novoToken(k: string, s: string, vez = 0): Promise<string> {
   const r = await irTikTok("https://open.tiktokapis.com/v2/oauth/token/", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_key: k, client_secret: s, grant_type: "client_credentials" }), signal: AbortSignal.timeout(20_000) }).catch(() => null), j: any = await r?.json().catch(() => null)
+  if (!j?.access_token && vez < 2) { await new Promise((x) => setTimeout(x, 900 * (vez + 1))); return novoToken(k, s, vez + 1) }
   if (!j?.access_token) throw new Aviso("O TikTok não respondeu agora.", 502, "O TikTok recusou as chaves. Confirme se o pedido de acesso já foi aprovado.")
   tk = { t: j.access_token, ate: Date.now() + ((j.expires_in ?? 7200) - 120) * 1000, de: k + s }; return tk.t
 }
