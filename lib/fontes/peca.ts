@@ -5,7 +5,6 @@ import { contarVariacoes, type Media } from "../ads"
 import { dominioDe, ligacao } from "../classificar"
 import { segredo } from "../cofre"
 import { q } from "../db"
-import { UA } from "../navegador"
 import { miniaturas } from "../imagem"
 import { abrirMedia } from "../media"
 import { mediaBoa } from "../media-boa"
@@ -31,7 +30,7 @@ export async function pecas(ids: string[] | null, max = 8, tempo = 25_000, forca
   const fim = Date.now() + tempo, fila = [...l], resto: string[] = []; let lidas = 0, vazias = 0, estado = 0, forma = ""
   await Promise.all(Array.from({ length: 5 }, async () => { for (let id = fila.shift(); id; id = fila.shift()) {
     if (Date.now() > fim) return; if (vazias >= 6 && !lidas) { resto.push(id); continue }
-    const r = await abrirBruto(ver(id), { max: 3_000_000, ua: UA, aceita: "text/html" }).catch(() => null), p = r?.estado === 200 ? lerPeca(r.corpo.toString("utf8")) : null; estado = r?.estado ?? 0
+    const r = await abrirBruto(ver(id), { max: 3_000_000 }).catch(() => null), p = r?.estado === 200 ? lerPeca(r.corpo.toString("utf8")) : null; estado = r?.estado ?? 0
     if (p) { lidas++; await guarda(id, p).catch(() => {}) } else { vazias++; if (r) forma ||= formaDe(r.corpo.toString("utf8")); resto.push(id) }
   } }))
   const abrir = resto.slice(0, maxAbertas)
