@@ -1,0 +1,2 @@
+/** O contacto público é o que o dono escrever em EMAIL_CONTACTO, no alojamento. Sem isso, não se mostra endereço nenhum. */
+export function Contacto() { const e = process.env.EMAIL_CONTACTO ?? ""; return /^[^\s@<>"]+@[^\s@<>"]+$/.test(e) ? <a className="font-semibold text-primary underline" href={`mailto:${e}`}>{e}</a> : <>quem lhe abriu a conta, ou o contacto que aparece na ficha desta aplicação no Facebook</> }
