@@ -16,7 +16,7 @@ async function abrir(): Promise<Browser> {
   const c = (await import("@sparticuz/chromium")).default; return p.launch({ executablePath: await c.executablePath(), args: [...c.args.filter((x) => !/^--(proxy|host-resolver|disable-features=.*IsolateOrigins)/.test(x)), ...PRESO], headless: "shell" })
 }
 const FORA = /(google-analytics|googletagmanager|doubleclick|facebook\.net|facebook\.com\/tr|analytics\.tiktok|hotjar|clarity\.ms|intercom|crisp\.chat|tawk\.to|zdassets|segment\.(io|com)|sentry\.io|onesignal|snap\.licdn|bat\.bing)/i
-async function prender(pg: Page, fs: Ficheiros) {
+async function prender(pg: Page, fs: Ficheiros, comum?: Map<string, Awaited<ReturnType<typeof abrirBruto>>>) {
   let n = 0, bytes = 0
   await pg.setBypassServiceWorker(true); await pg.setRequestInterception(true)
   await pg.evaluateOnNewDocument(() => { for (const k of ["WebSocket", "RTCPeerConnection", "webkitRTCPeerConnection", "WebTransport", "EventSource"]) try { Object.defineProperty(window, k, { value: undefined }) } catch { /* já não existe */ } window.open = () => null; window.alert = () => {}; window.confirm = () => false; window.prompt = () => null })
@@ -25,7 +25,7 @@ async function prender(pg: Page, fs: Ficheiros) {
     try {
       if (/^(data|blob):/.test(u)) return await r.continue()
       if (r.method() !== "GET" || !/^https?:/.test(u) || ["media", "websocket", "ping", "eventsource", "manifest"].includes(t) || (r.isNavigationRequest() && !nav) || FORA.test(u) || ++n > 260 || bytes > 45_000_000) return await r.abort()
-      let a = u, v = await abrirBruto(a, { max: 9_000_000, ua: UA, aceita: r.headers().accept ?? "*/*" })
+      let a = u, v = comum?.get(u) ?? (await abrirBruto(a, { max: 9_000_000, ua: UA, aceita: r.headers().accept ?? "*/*" })); if (comum && v.estado === 200 && /script|css/.test(v.tipo)) comum.set(u, v)
       for (let i = 0; i < 5 && v.estado >= 300 && v.estado < 400 && v.local; i++) { a = new URL(v.local, a).toString(); if (nav) return await r.respond({ status: 302, headers: { location: a } }); v = await abrirBruto(a, { max: 9_000_000, ua: UA, aceita: "*/*" }) }
       bytes += v.corpo.length; if (/^(image|font)$/.test(t) && !v.cheio && v.estado === 200) fs.set(u, { corpo: v.corpo, tipo: v.tipo })
       await r.respond({ status: v.estado || 502, contentType: v.tipo || "application/octet-stream", body: v.corpo, headers: { "access-control-allow-origin": "*" } })
@@ -49,4 +49,18 @@ export async function lerPaginaViva(url: string, telemovel = false): Promise<{ l
 export async function fotografar(html: string, w = 1280, h = 900): Promise<Buffer | null> {
   const b = await abrir().catch(() => null); if (!b) return null; const prazo = setTimeout(() => b.close().catch(() => {}), 30_000)
   try { const pg = await b.newPage(); await pg.setJavaScriptEnabled(false); await pg.setViewport({ width: w, height: h }); await pg.setRequestInterception(true); pg.on("request", (r) => void (/^(data:|about:)/.test(r.url()) ? r.continue() : r.abort()).catch(() => {})); await pg.setContent(html, { waitUntil: "load", timeout: 15_000 }).catch(() => {}); return Buffer.from(await pg.screenshot({ type: "jpeg", quality: 75 })) } catch { return null } finally { clearTimeout(prazo); await b.close().catch(() => {}) }
+}
+export interface PecaVista { videos: { url: string; capa: string }[]; imagens: string[]; links: string[]; cta: string; texto: string }
+/** Abre a página que a API da Meta dá para cada anúncio, tal como uma pessoa a veria, e lê o vídeo ou as imagens que lá aparecem. Um só navegador para todos; não entra em contas nem passa por cima de nada: se a página pedir sessão, fica sem peça. */
+export async function verPecas(l: { id: string; url: string }[], tempo = 40_000, ao: (id: string, p: PecaVista | null) => Promise<void>) {
+  const b = await abrir().catch((e) => { console.error("navegador", (e as Error).message); return null }); if (!b) { for (const x of l) await ao(x.id, null); return }
+  const fim = Date.now() + tempo, prazo = setTimeout(() => b.close().catch(() => {}), tempo + 8_000), comum = new Map<string, Awaited<ReturnType<typeof abrirBruto>>>(), fila = [...l]
+  const um = async () => { for (let x = fila.shift(); x && Date.now() < fim; x = fila.shift()) { let p: PecaVista | null = null, pg: Page | null = null
+    try {
+      pg = await b.newPage(); await pg.setViewport({ width: 700, height: 1100 }); await pg.setUserAgent({ userAgent: UA }); await prender(pg, new Map(), comum); await pg.goto(x.url, { waitUntil: "domcontentloaded", timeout: 15_000 })
+      await pg.waitForFunction("[...document.querySelectorAll('video')].some(v=>v.src||v.poster)||[...document.images].some(i=>i.naturalWidth>=200&&i.naturalHeight>=150)", { timeout: Math.max(2_000, Math.min(14_000, fim - Date.now())) }).catch(() => {})
+      p = (await pg.evaluate(`(()=>{const v=[...document.querySelectorAll('video')].map(x=>({url:x.currentSrc||x.src||(x.querySelector('source')||{}).src||'',capa:x.poster||''})).filter(x=>x.url||x.capa);const i=[...document.images].filter(x=>x.naturalWidth>=200&&x.naturalHeight>=150).map(x=>x.currentSrc||x.src);const a=[...document.querySelectorAll('a[href]')].map(x=>[x.href,(x.innerText||'').trim()]).filter(x=>/l\\.php|^https?:/.test(x[0])&&!/^https?:\\/\\/(www|business|about)\\.(facebook|meta)\\.com\\/(?!l\\.php)/.test(x[0]));return {videos:v,imagens:[...new Set(i)],links:a.map(x=>x[0]).slice(0,12),cta:(a.map(x=>x[1].split('\\n').pop()).filter(t=>t&&t.length<30).pop())||'',texto:(document.body.innerText||'').replace(/\\s+/g,' ').slice(0,260)}})()`)) as PecaVista
+    } catch (e) { console.warn("peça", (e as Error).message.replace(/access_token=[^&\s]*/g, "…").slice(0, 120)) }
+    await pg?.close().catch(() => {}); await ao(x.id, p).catch(() => {}) } }
+  try { await Promise.all([um(), um(), um()]) } finally { clearTimeout(prazo); await b.close().catch(() => {}) }
 }

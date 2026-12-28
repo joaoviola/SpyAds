@@ -8,7 +8,6 @@ import { Disjuntor, esperaPedida, insistir, medida, novaMedida, recuo } from "..
 import { clicaveis, lerPagina, pisavel, tipoDe } from "../lib/links"
 import { lerTopo, lerMeta } from "../lib/fontes/mundial"
 import { SQL } from "../lib/esquema"
-import { lerPeca } from "../lib/fontes/peca"
 import { pode } from "../lib/permissoes"
 const c: any = { URL, Date, Intl, console }; vm.createContext(c); vm.runInContext(readFileSync("extensao/nucleo.js", "utf8"), c); const F = c.Farejo
 const CERTO: [number, string][] = [[0, "teste"], [1, "teste"], [14, "teste"], [15, "observacao"], [29, "observacao"], [30, "promissor"], [44, "promissor"], [45, "validado"], [89, "validado"], [90, "vencedor"], [179, "vencedor"], [180, "altamente"], [900, "altamente"]]
@@ -53,5 +52,4 @@ test("funil: só páginas por onde um cliente passa", () => {
 test("permissões: o dono pode tudo, o membro só o que lhe deram", () => { assert.ok(pode({ papel: "dono", permissoes: [] }, "baixar")); assert.ok(!pode({ papel: "membro", permissoes: ["funil"] }, "baixar")); assert.ok(pode({ papel: "membro", permissoes: ["funil"] }, "funil")); assert.ok(!pode({ papel: "membro" }, "funil")) })
 test("funil: uma página feita para encravar a leitura não encrava", () => { for (const x of ["<a ", "<script ", "<div onclick='", "<a href='x", "<head", "<", "https:\\/\\/", "<button data-url=\"a"]) { const t = Date.now(); lerPagina(x.repeat(Math.floor(900_000 / x.length)), "https://loja.com/"); assert.ok(Date.now() - t < 4000, `${x}: ${Date.now() - t} ms`) } })
 test("página: a imagem com que ela se apresenta", () => { assert.equal(lerPagina('<meta content="/a.jpg?x=1&amp;y=2" property="og:image">', "https://loja.com/p").imagem, "https://loja.com/a.jpg?x=1&y=2"); assert.equal(lerPagina('<img src="/logo.png"><img src="/foto.jpg">', "https://loja.com/p").imagem, "https://loja.com/foto.jpg"); assert.equal(lerPagina("<p>x</p>", "https://loja.com/p").imagem, "") })
-test("peça da Meta: tira o vídeo da página do anúncio", () => { const s = lerPeca('x{"snapshot":{"a":"}{\\"","videos":[{"video_hd_url":"https://video.fbcdn.net/v.mp4"}],"b":{"c":1}},"z":1}'); assert.equal(s.videos[0].video_hd_url, "https://video.fbcdn.net/v.mp4"); assert.equal(s.b.c, 1); assert.equal(lerPeca("<html>nada</html>"), null); assert.equal(lerPeca('"snapshot":{"a":'), null) })
 test("alcance: tal como a rede o dá, sem acrescentos", () => { const m = (o: object) => M(A({ rede: "tiktok", ...o }), "alcance").v; assert.equal(m({ alcance: 20_000_000 }), "20 milhões"); assert.equal(m({ alcance: 9, detalhes: { alcanceFaixa: "20M" } }), "20 milhões"); assert.equal(m({ alcance: 11_000 }), "11 mil") })

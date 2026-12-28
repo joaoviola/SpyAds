@@ -14,7 +14,6 @@ import { CATEGORIAS, PLATAFORMAS, nivel } from "@/lib/classificar"
 import { q } from "@/lib/db"
 import { ligadas } from "@/lib/fontes"
 import { fichas } from "@/lib/fontes/fichas"
-import { pecas } from "@/lib/fontes/peca"
 import { Baixar, Imagens } from "@/components/cartao"
 import { mediaBoa } from "@/lib/media"
 import { nomePais } from "@/lib/regioes"
@@ -36,7 +35,6 @@ function Historico({ a, ev }: { a: Ad; ev: Awaited<ReturnType<typeof evolucao>> 
 }
 export default async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
   const eu = await minha(), id = decodeURIComponent((await params).id), a0 = await umAd(id, eu.id); if (!a0) notFound(); let a: Ad = a0; if (a.rede === "tiktok" && !a.detalhes.em && (await fichas([id], 1, 6_000).catch(() => ({ feitas: 0 }))).feitas) a = (await umAd(id, eu.id)) ?? a
-  if (a.rede === "meta" && !a.media.length && (await pecas([id], 1, 9_000).catch(() => ({ feitas: 0 }))).feitas) a = (await umAd(id, eu.id)) ?? a
   const x = analisar(a), es = estrategia(a, PLATAFORMAS.filter((z) => a.cobra.includes(z.id)).map((z) => z.nome), a.anunciante), L = await ligadas(), [vs, g, pastas, resto, ir, ev] = await Promise.all([versoesDe(id, eu.id), q("select pasta, nota from guardados where ad = $1 and conta = $2", [id, eu.id]), q("select id, nome from pastas where conta = $1 order by nome", [eu.id]), a.anunciante_id ? procurar({ anunciante: `${a.rede}:${a.anunciante_id}`, por: 40 }, eu.id) : null, irmaos(id, eu.id), evolucao(id)])
   const meus = new Set(vs.map((y) => y.id)), outros = (resto?.ads ?? []).filter((y) => !meus.has(y.id)).slice(0, 5), tudo = vs.flatMap((y) => media(y).map((m) => baixa(y, m.n))), minhas = media(a), nome = a.titulo || a.anunciante, pq = porque(a), paginas = new Set(ir.map((y) => y.rede + y.anunciante_id)).size, destino = a.link || (a.dominio ? `https://${a.dominio}` : "")
   const termo = a.dominio && !/(whatsapp|wa\.me|google|apple|hotmart|kiwify|shopee|amazon|mercadoli)/.test(a.dominio) ? `"${a.dominio}"` : a.titulo.split(/\s+/).slice(0, 4).join(" ") || a.anunciante
