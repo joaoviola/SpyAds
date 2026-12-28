@@ -2,6 +2,9 @@ import "server-only"
 import { uma, ligadas } from "./fontes"
 import { medir, miniaturas } from "./imagem"
 import { mapear } from "./mapear"
+import { contarVariacoes } from "./ads"
+import { pecas } from "./fontes/peca"
+import { volta, type Mina } from "./minas"
 import { fichas } from "./fontes/fichas"
 import { gravar, ler, q } from "./db"
 import { guardian } from "./guardiao/meu"
@@ -17,7 +20,7 @@ export const TERMOS: Record<"pt" | "es" | "en", string[]> = {
 const lingua = (p: string): "pt" | "es" | "en" => (PT.includes(p) ? "pt" : ES.includes(p) ? "es" : "en")
 export async function tendencias(max: number) {
   const L = await ligadas(); if (!L.mundial && !L.meta) return { feitas: 0, novos: 0, erro: "Sem fonte ligada" }
-  let paises = await ler<string[]>("paises_locais", PADRAO); const extra = await ler<string[]>("paises_extra", ["US"]); paises = [...paises, ...extra]; if (!L.mundial) { paises = paises.filter((p) => UE.includes(p)); if (!paises.length) paises = ["PT"] }
+  let paises = await ler<string[]>("paises_locais", PADRAO); const extra = await ler<string[]>("paises_extra", ["US"]); paises = [...paises, ...extra]; if (!paises.length) paises = ["PT"]
   const n = await ler<number>("roda", 0), desde = new Date(Date.now() - 7 * 86400_000).toISOString().slice(0, 10), ids: string[] = []; let feitas = 0, erro = ""
   for (let i = 0; i < max; i++) {
     const k = n + i, pais = paises[k % paises.length], t = TERMOS[lingua(pais)], termo = t[Math.floor(k / paises.length) % t.length]
@@ -33,7 +36,7 @@ const TT: [string, string[]][] = [["PT", ["frete grátis", "curso", "promoção"
 /** A roda do pulso: todas as palavras de todos os países, misturadas, mais as que levam às casas de pagamento. */
 const VOLTAS: [string, string][] = Array.from({ length: 4 }, (_, i) => TT.map(([p, t]) => [p, t[i]] as [string, string])).flat().concat([["", "acesso imediato"], ["", "ebook"], ["", "método"], ["PT", "curso online"], ["", "pagamento na entrega"], ["", "baixe o aplicativo"], ["", "mentoria"], ["", "supplement"], ["", "take the quiz"], ["", "instant access"], ["", "faça o quiz"], ["ES", "pago contra reembolso"], ["GB", "free trial"], ["", "envío gratis"], ["", "50% off"], ["", "ai tool"]])
 /** A mesma roda para o Facebook e o Instagram. A Meta procura no texto do anúncio, por isso as casas de venda também servem de palavra. */
-const VOLTAS_META: [string, string][] = [...["hotmart", "kiwify", "digistore24", "lovable.app", "frete grátis", "curso online", "ebook", "clickbank", "pague com pix", "acesso imediato", "eduzz", "myshopify.com", "vercel.app", "mentoria", "pagamento na entrega", "buy.stripe.com"].map((t) => ["", t] as [string, string]), ...TT.filter((x) => x[0]).flatMap(([p, t]) => t.map((y) => [p, y] as [string, string]))]
+const VOLTAS_META: [string, string][] = [...["hotmart", "kiwify", "digistore24", "lovable.app", "frete grátis", "curso online", "ebook", "clickbank", "pague com pix", "acesso imediato", "eduzz", "myshopify.com", "vercel.app", "mentoria", "pagamento na entrega", "buy.stripe.com"].map((t) => ["", t] as [string, string]), ...TT.filter((x) => x[0]).flatMap(([p, t]) => t.map((y) => [p, y] as [string, string])), ...([["US", "free shipping"], ["BR", "frete grátis"], ["US", "shop now"], ["BR", "curso"], ["MX", "envío gratis"], ["AO", "entrega"], ["US", "course"], ["CA", "free shipping"], ["CO", "pago contra entrega"], ["MZ", "entrega"], ["AR", "curso"]] as [string, string][])]
 /** O mesmo para o TikTok: um país e uma palavra de cada vez, na língua de lá. É grátis. */
 export async function rondaTikTok(max: number) {
   if (!(await ligadas()).tiktok) return { feitas: 0, ids: [] as string[], erro: "" }
@@ -57,7 +60,9 @@ export async function pulso() {
   }
   // A porta oficial da Meta é grátis e traz 50 de cada vez.
   if (L.meta && !L.metaEspera && !L.mundial) { const n = await ler<number>("roda_meta", 0), [pais, t] = VOLTAS_META[n % VOLTAS_META.length]; await gravar("roda_meta", n + 1); await uma("meta", { q: t, pais, estado: "ativos" }, true).catch(() => null) }
-  await fichas(null, 24, 10_000).catch(() => 0); await mapear(18).catch(() => 0); await miniaturas((await q("select id from ads where thumb is null and not tentou and ativo order by criado desc limit 24")).map((x) => x.id), 24).catch(() => 0); await arrumar(); return true
+  // Uma mina de cada vez, a que espera há mais tempo.
+  const m = (await q("select m.* from minas m join contas c on c.id = m.conta where m.ativa and c.ativa and c.eliminada is null order by m.visto asc nulls first limit 1"))[0]; if (m) await volta(m as Mina).catch(() => null)
+  await pecas(null, 24, 25_000).catch(() => 0); await contarVariacoes(null, 400).catch(() => 0); await fichas(null, 24, 10_000).catch(() => 0); await mapear(18).catch(() => 0); await miniaturas((await q("select id from ads where thumb is null and not tentou and ativo order by criado desc limit 24")).map((x) => x.id), 24).catch(() => 0); await arrumar(); return true
 }
 /** A base grátis tem pouco espaço. As capas dos menos vistos saem primeiro: refazem-se quando alguém os abre. Os registos ficam. */
 export async function arrumar() { const n = (await q("select pg_database_size(current_database())::bigint as n"))[0].n; if (Number(n) > 380 * 1024 * 1024) await q("update ads set thumb = null, tentou = true where id in (select a.id from ads a where a.thumb is not null and not exists (select 1 from guardados g where g.ad = a.id) order by a.ativo, a.visto limit 1500)") }

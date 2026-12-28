@@ -32,7 +32,7 @@ export function Plataformas({ p, n = {} }: { p: P; n?: Record<string, number> })
 }
 type O = [string, string][]
 const TEMPO: O = [["", "Qualquer altura"], ["novo-1", "Lançado hoje"], ["novo-7", "Lançado nos últimos 7 dias"], ["novo-15", "Lançado nos últimos 15 dias"], ["novo-30", "Lançado nos últimos 30 dias"], ["novo-90", "Lançado nos últimos 90 dias"], ["mais-15", "A correr há mais de 15 dias"], ["mais-30", "A correr há mais de 30 dias"], ["mais-60", "A correr há mais de 60 dias"], ["mais-90", "A correr há mais de 90 dias"], ["mais-180", "A correr há mais de 6 meses"]]
-const ORDEM: O = [["", "Mais fortes"], ["novos", "Mais recentes"], ["antigos", "Há mais tempo no ar"], ["versoes", "Mais versões"], ["pagina", "Páginas com mais anúncios"], ["alcance", "Maior alcance"]]
+const ORDEM: O = [["", "Mais fortes"], ["novos", "Mais recentes"], ["antigos", "Há mais tempo no ar"], ["versoes", "Mais variações"], ["pagina", "Páginas com mais anúncios"], ["alcance", "Maior alcance"]]
 const BOTAO: O = [["", "Qualquer destino"], ["whatsapp", "WhatsApp"], ["messenger", "Messenger"], ["instagram", "Perfil do Instagram"], ["telegram", "Telegram"], ["site", "Um site"], ["loja", "Loja online"], ["pagamento", "Página de pagamento"], ["app", "Loja de aplicativos"], ["formulario", "Formulário"], ["nenhum", "Sem ligação"]]
 const mais = (l: number[]): O => [["", "Qualquer"], ...l.map((x) => [String(x), `${x}+`] as [string, string])]
 const GRUPOS: { k: string; t: string; o: O; padrao?: string; d?: string }[] = [
@@ -42,13 +42,13 @@ const GRUPOS: { k: string; t: string; o: O; padrao?: string; d?: string }[] = [
   { k: "formato", t: "Formato", o: [["", "Todos"], ["video", "Vídeo"], ["imagem", "Imagem"], ["carrossel", "Carrossel"]] },
   { k: "tela", t: "Feito para", d: "Lê-se pela forma da imagem ou do vídeo. Nenhuma rede publica o posicionamento exato.", o: [["", "Todos"], ["vertical", "Reels e Stories"], ["feed", "Feed"], ["horizontal", "Horizontal"]] },
   { k: "minAlcance", t: "Pessoas alcançadas", d: "Só há número para os anúncios vistos na Europa.", o: [["", "Qualquer"], ["10000", "10 mil+"], ["50000", "50 mil+"], ["100000", "100 mil+"], ["1000000", "1 milhão+"]] },
-  { k: "minVersoes", t: "Versões do mesmo criativo", o: mais([2, 3, 5, 10, 20]) },
+  { k: "minVersoes", t: "Variações", d: "O mesmo anúncio com criativos diferentes, ou o mesmo criativo com textos diferentes.", o: mais([2, 3, 5, 10, 20]) },
   { k: "minTotal", t: "Anúncios da página", o: mais([5, 10, 20, 50, 100]) },
   { k: "idioma", t: "Língua do texto", o: [["", "Todas"], ...Object.entries(IDIOMAS)] },
   { k: "estado", t: "Estado", padrao: "ativos", o: [["ativos", "No ar"], ["parados", "Parados"], ["todos", "Todos"]] },
 ]
 /** O TikTok não publica isto: mostrar o filtro só daria listas vazias. */
-const SEM_TIKTOK = ["minVersoes", "minTotal", "destino"]
+const SEM_TIKTOK = ["minTotal"]
 const DOMINIOS = SITES.flatMap((s) => s.itens.map((i) => i[0]))
 const T = "flex min-h-11 shrink-0 items-center gap-2 rounded-xl border bg-card px-3.5 text-[15px] font-medium outline-none hover:border-input focus-visible:ring-[3px] focus-visible:ring-ring/50"
 function Lista({ p, k, t, I, o, busca, nome, quantos }: { p: P; k: string; t: string; I: any; o: O; busca?: boolean; nome?: string; quantos?: (k: string) => number }) {

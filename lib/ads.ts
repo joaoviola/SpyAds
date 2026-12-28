@@ -17,7 +17,7 @@ export interface Topo { ctr: number | null; gostos: number | null; comentarios?:
 export interface Detalhes extends Medidas { comentarios?: number | null; partilhas?: number | null; ctr?: number | null; orcamento?: string; setor?: string; em: string; alcance: number | null; paises: [string, number][]; idades: [string, number, number][]; publico: string; seguidores: number | null; gostos: number | null; pagador: string; objetivo?: string; sistemas?: string; faixas?: string; lista?: string }
 export interface Ad {
   id: string; rede: "meta" | "tiktok"; anunciante_id: string; anunciante: string; perfil: string; texto: string; titulo: string; cta: string; link: string; dominio: string; plataformas: string[]; paises: string[]
-  inicio: string | null; fim: string | null; ativo: boolean; alcance: number | null; versoes: number; formato: string; media: Media[]; links: string[]; biblioteca: string; categoria: Categoria; origem: string; oferta: string; afiliado: boolean; detalhes: Partial<Detalhes>; cobra: string[]; pixels: string[]; tela: string; mapeado: boolean; nota: number
+  inicio: string | null; fim: string | null; ativo: boolean; alcance: number | null; versoes: number; criativos: number; textos: number; formato: string; media: Media[]; links: string[]; biblioteca: string; categoria: Categoria; origem: string; oferta: string; afiliado: boolean; detalhes: Partial<Detalhes>; cobra: string[]; pixels: string[]; tela: string; mapeado: boolean; nota: number
   tem_thumb: boolean; capa_pagina: boolean; classe_max: number; ativo_em: string | null; criado: string; dias: number | null; parado: number | null; pontos: number; total: number | null; guardado: boolean; visto: string
 }
 const corta = (s: unknown, n: number) => String(s ?? "").replace(/\u0000/g, "").trim().slice(0, n)
@@ -31,6 +31,13 @@ export async function aplicarMedidas(l: Novo[]) { const t = l.filter((a) => a.me
 export async function registar(ids: string[]) {
   await q("with x as (select id from ads where id = any($1) order by id for update) update ads set ativo_em = case when ads.ativo then current_date else ads.ativo_em end from x where ads.id = x.id", [ids]); await q(`with x as (select id from ads where id = any($1) order by id for update) update ads a set classe_max = greatest(a.classe_max, ${CLASSE}) from x where a.id = x.id`, [ids])
   await q(`insert into historico (ad, ativo, versoes, alcance, classe) select a.id, a.ativo, a.versoes, a.alcance, ${CLASSE} from ads a where a.id = any($1) order by a.id on conflict (ad, dia) do update set ativo = excluded.ativo, versoes = excluded.versoes, alcance = coalesce(excluded.alcance, historico.alcance), classe = excluded.classe`, [ids])
+  await contarVariacoes(ids)
+}
+/** Variações: o mesmo anúncio com criativos diferentes, ou o mesmo criativo com textos diferentes, sempre da mesma página. Conta também quantos criativos e quantos textos são. */
+export async function contarVariacoes(ids: string[] | null, max = 400) {
+  const l = ids ?? (await q("select id from ads where variacoes = 0 or (visto > now() - interval '1 day' and hash is not null and criativos = 0) order by variacoes, visto desc limit $1", [max])).map((x) => x.id as string); if (!l.length) return
+  await q(`with eu as (select id, rede, anunciante_id, colecao, texto, titulo, hash, oferta from ads where id = any($1) order by id for update), c as (select e.id, count(distinct z.id)::int as n, count(distinct coalesce(z.hash::text, z.id))::int as cr, count(distinct md5(lower(z.texto || '|' || z.titulo)))::int as tx from eu e join ads z on z.id = e.id or (e.anunciante_id <> '' and z.rede = e.rede and z.anunciante_id = e.anunciante_id and ((e.colecao <> '' and z.colecao = e.colecao) or (length(e.texto) > 20 and z.texto = e.texto) or (e.texto = '' and length(e.titulo) > 12 and z.titulo = e.titulo) or (e.hash is not null and z.hash = e.hash) or (e.oferta <> '' and z.oferta = e.oferta))) group by e.id)
+    update ads set variacoes = c.n, criativos = c.cr, textos = c.tx from c where ads.id = c.id and (ads.variacoes, ads.criativos, ads.textos) is distinct from (c.n, c.cr, c.tx)`, [l])
 }
 /** Anúncios do Creative Center: o TikTok já os escolheu pelo desempenho, mas não diz desde quando correm. A nota vem da posição em cliques. */
 export async function aplicarTopo(l: Novo[]) {
@@ -73,10 +80,10 @@ const DIAS = `greatest(0, ${FIM} - a.inicio)`
 const CLASSE = `(case when a.inicio is null then 0 ${CLASSES.slice(0, 5).map((c, i) => `when ${DIAS} <= ${c.max} then ${i + 1}`).join(" ")} else 6 end)`
 /** Os que interessam ver primeiro: Promissor para cima, ou nos 50% com mais cliques segundo o TikTok. */
 const FORTES = `(${CLASSE} >= 3 or a.nota >= 56)`
-const COLUNAS = `a.id, a.rede, a.anunciante_id, a.anunciante, a.perfil, a.texto, a.titulo, a.cta, a.link, a.dominio, a.plataformas, a.paises, a.inicio::text, a.fim::text, a.ativo, a.alcance, a.versoes, a.formato, a.media, a.links, a.biblioteca, a.categoria, a.origem, a.cobra, a.tela, a.pixels, a.mapeado is not null as mapeado, a.oferta, a.afiliado, a.detalhes, a.nota, a.thumb is not null as tem_thumb, a.capa_pagina,
+const COLUNAS = `a.id, a.rede, a.anunciante_id, a.anunciante, a.perfil, a.texto, a.titulo, a.cta, a.link, a.dominio, a.plataformas, a.paises, a.inicio::text, a.fim::text, a.ativo, a.alcance, greatest(a.versoes, a.variacoes, 1) as versoes, a.criativos, a.textos, a.formato, a.media, a.links, a.biblioteca, a.categoria, a.origem, a.cobra, a.tela, a.pixels, a.mapeado is not null as mapeado, a.oferta, a.afiliado, a.detalhes, a.nota, a.thumb is not null as tem_thumb, a.capa_pagina,
   (case when a.inicio is null then null else ${DIAS} end)::int as dias, (case when a.ativo then null else current_date - a.fim end)::int as parado, ${CLASSE} as pontos, greatest(a.classe_max, ${CLASSE}) as classe_max, a.ativo_em::text, a.criado::date::text as criado, a.total, a.visto::text`
 
-export interface Filtro { q?: string; rede?: string; categoria?: string; paises?: string[]; estado?: string; formato?: string; dominio?: string; anunciante?: string; minDias?: number; maxDias?: number; minPontos?: number; minVersoes?: number; ordem?: string; ids?: string[]; pasta?: string; guardados?: boolean; vigia?: string; vistoDias?: number; unicos?: boolean; minTotal?: number; destino?: string; idioma?: string; site?: string; link?: string; multi?: boolean; tambem?: boolean; pixel?: string; tela?: string; minAlcance?: number; nivel?: string; plataforma?: string; semBloqueados?: boolean; pagina?: number; por?: number }
+export interface Filtro { palavras?: string[]; q?: string; rede?: string; categoria?: string; paises?: string[]; estado?: string; formato?: string; dominio?: string; anunciante?: string; minDias?: number; maxDias?: number; minPontos?: number; minVersoes?: number; ordem?: string; ids?: string[]; pasta?: string; guardados?: boolean; vigia?: string; vistoDias?: number; unicos?: boolean; minTotal?: number; destino?: string; idioma?: string; site?: string; link?: string; multi?: boolean; tambem?: boolean; pixel?: string; tela?: string; minAlcance?: number; nivel?: string; plataforma?: string; semBloqueados?: boolean; pagina?: number; por?: number }
 export const COLOCACOES: Record<string, string> = { facebook: "Facebook", instagram: "Instagram", threads: "Threads", audience_network: "Audience Network", marketplace: "Marketplace" }
 const eCasa = (l: string[]) => `(${l.map((d) => `a.dominio = '${d}' or a.dominio like '%.${d}'`).join(" or ")})`
 // Texto fixo, nunca vindo de fora.
@@ -84,7 +91,7 @@ const eCasa = (l: string[]) => `(${l.map((d) => `a.dominio = '${d}' or a.dominio
 const DESTINO: Record<string, string> = { whatsapp: `(${eCasa(["wa.me", "whatsapp.com"])} or a.cta ~* 'whatsapp')`, messenger: `(${eCasa(["m.me", "messenger.com"])} or (a.cta ~* 'send message|enviar mensagem|enviar mensaje|messenger' and a.cta !~* 'whatsapp'))`, telegram: eCasa(["t.me", "telegram.me"]), instagram: "(a.link ~* 'instagram[.]com' or a.cta ~* 'instagram')", formulario: "(a.dominio = '' and a.cta ~* 'sign ?up|inscr|cadastr|regist|get quote|or[çc]amento')", loja: `(${eCasa(["myshopify.com", "nuvemshop.com.br", "lojaintegrada.com.br", "shopee.com.br", "mercadolivre.com.br", "aliexpress.com", "amazon.com"])} or a.link ~* '/products?/')`, app: eCasa(["play.google.com", "apps.apple.com", "itunes.apple.com"]), pagamento: `(${eCasa(["hotmart.com", "kiwify.com.br", "eduzz.com", "monetizze.com.br", "braip.com", "ticto.com.br", "ticto.app", "cakto.com.br", "kirvano.com", "clickbank.net", "gumroad.com"])} or a.link ~* '(checkout|/pay)')`, site: `(a.dominio <> '' and not ${eCasa(["wa.me", "whatsapp.com", "m.me", "t.me", "play.google.com", "apps.apple.com"])})`, nenhum: "a.link = '' and a.dominio = ''" }
 /** Quem usa estes construtores com domínio próprio reconhece-se pelo código da página. */
 const CONSTRUTOR: Record<string, string> = { "lovable.app": "Lovable", "vercel.app": "Vercel", "netlify.app": "Netlify", "myshopify.com": "Shopify", "wixsite.com": "Wix", "webflow.io": "Webflow", "framer.website": "Framer", "framer.app": "Framer", "greatpages.com.br": "GreatPages", "clickfunnels.com": "ClickFunnels", "systeme.io": "Systeme", "inlead.digital": "InLead", "typeform.com": "Typeform", "wordpress.com": "WordPress" }
-const ORDEM: Record<string, string> = { forca: `(case when ${CLASSE} > 0 then ${CLASSE} when a.nota >= 68 then 3.5 when a.nota > 0 then 2 else 0 end) desc, a.alcance desc nulls last, a.inicio asc nulls last`, novos: "a.inicio desc nulls last", antigos: "a.inicio asc nulls last", versoes: "a.versoes desc", alcance: "a.alcance desc nulls last", pagina: "a.total desc nulls last" }
+const ORDEM: Record<string, string> = { forca: `(case when ${CLASSE} > 0 then ${CLASSE} when a.nota >= 68 then 3.5 when a.nota > 0 then 2 else 0 end) desc, a.alcance desc nulls last, a.inicio asc nulls last`, novos: "a.inicio desc nulls last", antigos: "a.inicio asc nulls last", versoes: "greatest(a.versoes, a.variacoes) desc", alcance: "a.alcance desc nulls last", pagina: "a.total desc nulls last" }
 /** Lojas onde quase todo o dropshipping vive. Um produto físico vendido numa delas conta como drop, mesmo com site próprio. */
 const DROP = PLATAFORMAS.filter((x) => x.grupo === "drop" && !["shopee", "temu", "aliexpress"].includes(x.id)).map((x) => x.id)
 /** Só nesta rede. O Messenger e o Marketplace são do Facebook: não contam como outra. */
@@ -99,6 +106,7 @@ function daCasa(id: string, v: (x: unknown) => string) { const pl = PLATAFORMAS.
 function monta(f: Filtro, conta: string) {
   const p: unknown[] = [], onde: string[] = [], v = (x: unknown) => `$${p.push(x)}`
   for (const t of (f.q ?? "").split(/\s+/).filter(Boolean).slice(0, 8)) { const k = v(`%${t.replace(/[\\%_]/g, "\\$&")}%`); onde.push(`(a.texto ilike ${k} or a.titulo ilike ${k} or a.anunciante ilike ${k} or a.dominio ilike ${k} or a.link ilike ${k} or a.achado ilike ${k})`) }
+  if (f.palavras?.length) { const l = v(f.palavras.map((t) => `%${t.replace(/[\\%_]/g, "\\$&")}%`)); onde.push(`(a.texto ilike any(${l}::text[]) or a.titulo ilike any(${l}::text[]) or a.achado ilike any(${l}::text[]))`) }
   if (f.rede) onde.push(naRede(f.rede, f.tambem))
   if (f.categoria === "dropshipping") onde.push(`(a.categoria = 'dropshipping' or (a.categoria in ('fisico', 'outro') and a.cobra && ${v(DROP)}::text[]))`); else if (f.categoria) onde.push(`a.categoria = ${v(f.categoria)}`)
   if (f.paises?.length) onde.push(`a.paises && ${v(f.paises)}::text[]`)
@@ -109,7 +117,7 @@ function monta(f: Filtro, conta: string) {
   if (f.minDias) onde.push(`a.inicio is not null and ${DIAS} >= ${v(f.minDias)}::int`)
   if (f.maxDias != null) onde.push(`a.inicio >= current_date - ${v(f.maxDias)}::int`)
   if (f.vistoDias) onde.push(`a.visto > now() - ${v(f.vistoDias)}::int * interval '1 day'`)
-  if (f.minVersoes) onde.push(`a.versoes >= ${v(f.minVersoes)}::int`)
+  if (f.minVersoes) onde.push(`greatest(a.versoes, a.variacoes) >= ${v(f.minVersoes)}::int`)
   if (f.plataforma) onde.push(daCasa(f.plataforma, v))
   if (f.pixel) onde.push(`${v(f.pixel)} = any(a.pixels)`)
   if (f.tela) onde.push(f.tela === "feed" ? "a.tela in ('retrato', 'quadrado')" : `a.tela = ${v(f.tela)}`)

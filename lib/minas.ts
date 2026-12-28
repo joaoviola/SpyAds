@@ -1,0 +1,27 @@
+import "server-only"
+import { procurar, type Ad } from "./ads"
+import { PLATAFORMAS } from "./classificar"
+import { q } from "./db"
+import { aoVivo } from "./fontes"
+import { fichas } from "./fontes/fichas"
+import { mapear } from "./mapear"
+import { nomePais } from "./regioes"
+export interface Mina { id: string; conta: string; nome: string; palavras: string[]; rede: string; pais: string; plataforma: string; min_dias: number; voltas: number; ativa: boolean; visto: string | null; trazidos: number; erro: string | null }
+/** Uma volta: a palavra seguinte, a página seguinte, e depois os funis do que chegou. */
+export async function volta(m: Mina, depressa = false) {
+  const q1 = m.palavras[m.voltas % m.palavras.length]; let novos = 0, trazidos = 0, erro: string | null = null
+  try { const r = await aoVivo({ q: q1, rede: m.rede, pais: m.pais, regiao: "todas", estado: "ativos", mais: true }); novos = r.novos; trazidos = r.ids.length; const tt = r.ids.filter((x) => x.startsWith("tiktok:")); if (tt.length) await fichas(tt.slice(-40), 30, depressa ? 9_000 : 15_000).catch(() => 0); await Promise.race([mapear(depressa ? 9 : 15, r.ids).catch(() => 0), new Promise((x) => setTimeout(x, depressa ? 14_000 : 30_000))]) } catch (e) { erro = (e as Error).message.slice(0, 200) }
+  await q("update minas set voltas = voltas + 1, visto = now(), trazidos = trazidos + $2, erro = $3 where id = $1", [m.id, novos, erro]); return { palavra: q1, trazidos, novos, erro }
+}
+/** Seis sinais, cada um à vista. Nenhum prova lucro: juntos dizem que o anunciante continua a apostar. */
+export function sinais(a: Ad, paginas: number): { t: string; sim: boolean }[] {
+  const casa = PLATAFORMAS.filter((p) => a.cobra.includes(p.id)).map((p) => p.nome)
+  return [{ t: a.dias == null ? "sem data" : `${a.dias} dias no ar`, sim: (a.dias ?? 0) >= 30 }, { t: `${a.versoes} variações`, sim: a.versoes >= 3 }, { t: `${paginas} páginas com a mesma oferta`, sim: paginas >= 2 }, { t: `${a.paises.length} países`, sim: a.paises.length >= 2 }, { t: casa.length ? `cobra com ${casa.slice(0, 2).join(" e ")}` : "pagamento por ver", sim: casa.length > 0 }, { t: "alcance acima de 100 mil", sim: (a.alcance ?? 0) >= 100_000 }]
+}
+/** As ofertas de uma mina: uma por destino, primeiro as que têm mais sinais. */
+export async function ofertas(m: Mina, conta: string) {
+  const { ads, total } = await procurar({ palavras: m.palavras, rede: m.rede, tambem: true, paises: m.pais ? [m.pais] : undefined, plataforma: m.plataforma, minDias: m.min_dias || undefined, estado: "ativos", unicos: true, semBloqueados: true, por: 400 }, conta)
+  const of = [...new Set(ads.map((a) => a.oferta).filter(Boolean))], n = new Map((of.length ? await q("select oferta, count(distinct rede || anunciante_id)::int as n from ads where oferta = any($1) and ativo and anunciante_id <> '' group by 1", [of]) : []).map((x) => [x.oferta as string, x.n as number])), v = new Set<string>()
+  const l = ads.map((a) => { const s = sinais(a, n.get(a.oferta) ?? 1); return { a, s, n: s.filter((x) => x.sim).length } }).sort((x, y) => y.n - x.n || (y.a.dias ?? 0) - (x.a.dias ?? 0)).filter(({ a }) => { const k = a.oferta || `${a.rede}:${a.anunciante_id}:${a.titulo}`; return v.has(k) ? false : !!v.add(k) }); return { l, total }
+}
+export const descrever = (m: Mina) => [({ facebook: "Facebook", instagram: "Instagram", tiktok: "TikTok" } as Record<string, string>)[m.rede] ?? "Todas as redes", m.pais ? nomePais(m.pais) : "Todo o mundo", m.plataforma ? PLATAFORMAS.find((x) => x.id === m.plataforma)?.nome : "", m.min_dias ? `${m.min_dias} dias ou mais` : ""].filter(Boolean).join(" · ")

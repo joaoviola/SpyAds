@@ -19,12 +19,19 @@
 - O funil segue botões e não ficheiros: página de venda, pagamento, upsell, downsell e obrigado.
 - Escrever "digistore" ou "lovable" na pesquisa abre o filtro certo.
 
+**Minerador**
+- Escolhe-se o nicho, o país e a plataforma de venda. Vai às redes palavra a palavra, segue os funis e ordena as ofertas por seis sinais, todos à vista. Continua sozinho em segundo plano.
+
 **Facebook e Instagram**
+- O criativo verdadeiro (vídeo ou imagem) vem do endereço que a própria API dá para ver cada anúncio.
+- Pergunta-se à Meta e ao TikTok por qualquer país. Antes, o sistema só perguntava pelos da Europa.
+- Cada cartão diz, logo por baixo da imagem, quantas vezes o anúncio está a rodar e com quantos criativos ou textos. Um clique abre as variações.
+- Baixar existe em todos os anúncios.
+- O alcance aparece tal como a rede o publica, sem "ou mais".
 - A Meta aprovou a conta: a recolha automática traz agora também anúncios do Facebook e do Instagram vistos na Europa e no Reino Unido, com os países e as idades de quem os viu.
-- A Meta não envia a imagem do anúncio por esta porta. O cartão mostra a do site do anunciante e diz que é essa; a do anúncio abre em "Ver original".
 
 - Cada separador (Facebook, Instagram, Threads, Audience Network) mostra tudo o que corre nessa rede. "Só nesta rede" passou para os filtros.
-- Sem imagem, o cartão mostra o anúncio como foi escrito, em vez de um quadrado vazio.
+- Enquanto o criativo não chega, o cartão mostra o anúncio como foi escrito.
 - A lista já não se apaga ao mudar de rede, de página ou de filtro: fica a anterior até a nova estar pronta.
 - Os números que a rede não dá deixaram de ocupar linhas: uma só frase diz quais são.
 - Funil: botões da página principal com o destino de cada um. Nas lojas Shopify, simula a compra até à página de pagamento, sem preencher dados nem pagar.

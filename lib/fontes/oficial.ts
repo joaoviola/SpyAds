@@ -1,10 +1,10 @@
 import "server-only"
 import { createHmac } from "node:crypto"
 import { guardarSegredo, segredo } from "../cofre"
-import { q } from "../db"
+import { gravar, ler, q } from "../db"
 import { Aviso, ESPERA_META } from "../aviso"
 import { insistir } from "./rede"
-import { TIKTOK_OFICIAL, UE } from "../regioes"
+import { UE, nomePais } from "../regioes"
 import { datasTikTok, explicar, perguntarTikTok } from "./tiktok"
 import type { Novo } from "../ads"
 import type { Pedido } from "./mundial"
@@ -37,7 +37,7 @@ export async function ligarMeta(app: string, chave: string, token: string) {
 }
 export async function metaOficial(p: Pedido) {
   const t = await segredo("meta"); if (!t) throw new Aviso("Falta ligar a conta da Meta. Está em Ligações.", 412)
-  const paises = p.pais ? [p.pais] : UE; if (p.pais && !UE.includes(p.pais)) return { ads: [], total: null, seguinte: null }
+  const paises = p.pais ? [p.pais] : UE;
   const s: Record<string, string> = { ad_reached_countries: JSON.stringify(paises), ad_active_status: p.estado === "parados" ? "INACTIVE" : p.estado === "todos" ? "ALL" : "ACTIVE", ad_type: "ALL", fields: CAMPOS, limit: "50", ...(await prova(t)) }
   if (p.q) { const exata = /^".*"$/.test(p.q); s.search_terms = p.q.replace(/"/g, "").slice(0, 100); if (exata) s.search_type = "KEYWORD_EXACT_PHRASE" }
   if (p.pagina_id) s.search_page_ids = JSON.stringify([p.pagina_id]); if (p.plataforma) s.publisher_platforms = JSON.stringify([p.plataforma.toUpperCase()]); if (p.formato === "video" || p.formato === "imagem") s.media_type = p.formato === "video" ? "VIDEO" : "IMAGE"; if (p.desde) s.ad_delivery_date_min = p.desde; if (p.seguinte) s.after = p.seguinte
@@ -61,8 +61,16 @@ async function novoToken(k: string, s: string, vez = 0): Promise<string> {
   tk = { t: j.access_token, ate: Date.now() + ((j.expires_in ?? 7200) - 120) * 1000, de: k + s }; return tk.t
 }
 const ymd = (d: Date) => d.toISOString().slice(0, 10).replace(/-/g, ""), dmy = (s?: string) => (s && /^\d{8}$/.test(s) ? `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6)}` : null)
-export async function tiktokOficial(p: Pedido) {
-  if (p.pais && !TIKTOK_OFICIAL.includes(p.pais)) return { ads: [], total: 0, seguinte: null }
+/** O que se procura num país que o TikTok não deixa escolher, quando a pessoa não escreveu nada: uma palavra na língua de lá. */
+const DELA = (c: string) => (["BR", "AO", "MZ", "CV", "GW", "ST", "TL"].includes(c) ? "frete grátis" : ["MX", "AR", "CL", "CO", "PE", "UY", "PY", "BO", "EC", "VE", "CR", "PA", "DO", "GT"].includes(c) ? "envío gratis" : "free shipping")
+/** Pergunta-se sempre pelo país pedido. Se o TikTok disser que não o tem, fica apontado uma semana e procura-se sem país: alguns dos que voltam passaram lá. */
+export async function tiktokOficial(p0: Pedido): Promise<{ ads: Novo[]; total: number | null; seguinte: string | null; parcial?: string; aviso?: string; recebidos?: number }> {
+  const nao = await ler<Record<string, string>>("tiktok_recusa", {}), fechado = (c: string) => !!nao[c] && Date.now() - Date.parse(nao[c]) < 7 * 86400_000
+  if (p0.pais && !fechado(p0.pais)) { try { return await pedirTikTok(p0) } catch (e) { if (!(e instanceof Aviso) || !/not supported|country_code/i.test(e.tecnico)) throw e; await gravar("tiktok_recusa", { ...nao, [p0.pais]: new Date().toISOString() }) } }
+  if (!p0.pais) return pedirTikTok(p0)
+  const r = await pedirTikTok({ ...p0, pais: "", q: p0.q || DELA(p0.pais) }); return { ...r, aviso: `O TikTok não deixa escolher ${nomePais(p0.pais)} por esta porta. Procurei sem país e mostro os que lá passaram.` }
+}
+async function pedirTikTok(p: Pedido) {
   const dia = (n: number) => ymd(new Date(Date.now() - n * 86400_000)), pedida = p.desde ? p.desde.replace(/-/g, "") : "", { min, max, curto, maxCurto } = datasTikTok(pedida, dia)
   const f = { min, max, curto, maxCurto, pais: p.pais || undefined, estado: p.estado === "todos" ? undefined : p.estado === "parados" ? "INACTIVE" as const : "ACTIVE" as const, tipo: p.formato === "video" ? "VIDEO" as const : p.formato === "imagem" ? "IMAGES" as const : undefined, termo: p.q ? p.q.replace(/"/g, "").slice(0, 50) : undefined, seguinte: p.seguinte || undefined }
   let r = await perguntarTikTok(await tokenTikTok(), f, irTikTok)

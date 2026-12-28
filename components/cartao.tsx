@@ -1,5 +1,5 @@
 "use client"
-import { Bookmark, BookmarkCheck, EllipsisVertical, EyeOff, Play, Route } from "lucide-react"
+import { Bookmark, BookmarkCheck, Download, EllipsisVertical, EyeOff, LoaderCircle, Play, Route } from "lucide-react"
 import dynamic from "next/dynamic"
 import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
@@ -53,9 +53,16 @@ export function Preparar({ l }: { l: { id: string; tem: boolean; n: number }[] }
   return null
 }
 
-/** Vai buscar a imagem do site dos anúncios que estão à vista e não a têm. Cada punhado aparece assim que chega. */
+/** Baixar existe em todos os anúncios. Se o ficheiro ainda não chegou, vai-se buscá-lo nesse momento. */
+export function Baixar({ id, n, original, className, texto = "Baixar" }: { id: string; n: number; original: string; className?: string; texto?: string }) {
+  const [a, setA] = useState(false), [e, setE] = useState(false), puxa = (k: number) => { const l = document.createElement("a"); l.href = `/api/media?id=${encodeURIComponent(id)}&n=${k}&baixar=1`; l.download = ""; document.body.append(l); l.click(); l.remove() }
+  const faz = async () => { if (n >= 0) return puxa(n); setA(true); try { const j = await pedir("pecas", { ids: [id] }); if (j.tem.includes(id)) puxa(0); else setE(true) } catch { setE(true) } setA(false) }
+  if (e) return <a href={original} target="_blank" rel="noreferrer" className={className} title="A rede não entregou o ficheiro. Abre o anúncio na biblioteca oficial."><Download className="size-[18px]" />Abrir original</a>
+  return <button data-pode="baixar" type="button" disabled={a} onClick={faz} className={className}>{a ? <LoaderCircle className="size-[18px] animate-spin" /> : <Download className="size-[18px]" />}{texto}</button>
+}
+/** Traz o criativo verdadeiro dos anúncios que estão à vista e ainda não o têm. Cada punhado aparece assim que chega. */
 export function Imagens({ ids }: { ids: string[] }) {
   const r = useRouter(), ja = useRef(new Set<string>()), k = ids.join()
-  useEffect(() => { let vivo = true; void (async () => { const l = ids.filter((x) => !ja.current.has(x)); for (let i = 0; i < l.length && vivo; i += 7) { const vez = l.slice(i, i + 7); for (const x of vez) ja.current.add(x); const j = await pedir("mapear", { ids: vez }).catch(() => null); if (!j) return; if (vivo && j.feitos) r.refresh() } })(); return () => { vivo = false } }, [k]) // eslint-disable-line
+  useEffect(() => { let vivo = true; void (async () => { const l = ids.filter((x) => !ja.current.has(x)); for (let i = 0; i < l.length && vivo; i += 6) { const vez = l.slice(i, i + 6); for (const x of vez) ja.current.add(x); const j = await pedir("pecas", { ids: vez }).catch(() => null); if (!j) return; if (vivo && j.feitas) r.refresh(); if (!j.feitas && j.falhas) return } })(); return () => { vivo = false } }, [k]) // eslint-disable-line
   return null
 }

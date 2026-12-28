@@ -1,5 +1,5 @@
 import { GUARDIAO_SQL } from "./guardiao/esquema"
-export const VERSAO = "13"
+export const VERSAO = "14"
 /** Pode correr-se quantas vezes for preciso. */
 export const SQL = `
 create table if not exists definicoes (nome text primary key, valor jsonb not null);
@@ -38,6 +38,12 @@ alter table ads add column if not exists classe_max smallint not null default 0;
 alter table ads add column if not exists sites text[] not null default '{}';
 alter table ads add column if not exists feito text[] not null default '{}';
 alter table ads add column if not exists capa_pagina boolean not null default false;
+-- As capas tiradas dos sites voltam a ser vistas com a regra nova.
+update ads set thumb = null, capa_pagina = false where capa_pagina;
+alter table ads add column if not exists peca_em timestamptz;
+alter table ads add column if not exists variacoes int not null default 0;
+alter table ads add column if not exists criativos int not null default 0;
+alter table ads add column if not exists textos int not null default 0;
 alter table ads add column if not exists nota int not null default 0;
 alter table ads add column if not exists achado text not null default '';
 -- Capas pretas, tiradas antes de se procurar um momento com imagem: voltam a ser tiradas.
@@ -63,6 +69,7 @@ create table if not exists pesquisas (chave text primary key, ids text[] not nul
 alter table pesquisas add column if not exists estado text not null default 'COMPLETED';
 alter table pesquisas add column if not exists aviso text not null default '';
 -- O registo de cada recolha, para se saber o que chegou, o que faltou e porquê.
+create table if not exists minas (id text primary key, conta text not null references contas(id) on delete cascade, nome text not null, palavras text[] not null, rede text not null default '', pais text not null default '', plataforma text not null default '', min_dias int not null default 0, voltas int not null default 0, trazidos int not null default 0, ativa boolean not null default true, em timestamptz not null default now(), visto timestamptz, erro text);
 create table if not exists recolhas (id text primary key, plataforma text not null, fonte text not null default '', pais text not null default '', parametros jsonb not null default '{}', estado text not null default 'PENDING' check (estado in ('PENDING','RUNNING','COMPLETED','PARTIAL','FAILED')), em timestamptz not null default now(), fim timestamptz, http int, pedidas int not null default 0, paginas int not null default 0, recebidos int not null default 0, processados int not null default 0, duplicados int not null default 0, rejeitados int not null default 0, guardados int not null default 0, novos int not null default 0, mostrados int, tentativas int not null default 0, erros text[] not null default '{}', conta text not null default '');
 create index if not exists recolhas_em on recolhas (em desc);
 create table if not exists gastos (dia date not null default current_date, fonte text not null, conta text not null default '', n int not null default 0, primary key (dia, fonte, conta));
@@ -76,6 +83,6 @@ create table if not exists modelos (id text primary key, conta text not null ref
 create index if not exists modelos_conta on modelos (conta, mudado desc);
 create table if not exists ficheiros (id text primary key, modelo text not null references modelos(id) on delete cascade, tipo text not null, original boolean not null default true, dados bytea not null);
 create index if not exists ficheiros_modelo on ficheiros (modelo);
-do $r$ declare t text; begin foreach t in array array['bloqueados','palavras','definicoes','segredos','contas','convites','pedidos','modelos','ficheiros','sessoes','tentativas','aparelhos','ads','anunciantes','historico','pastas','guardados','vigias','novidades','pesquisas','recolhas','atividade','gastos','partilhas','inspecoes'] loop execute format('alter table %I enable row level security', t); end loop; end $r$;
+do $r$ declare t text; begin foreach t in array array['bloqueados','palavras','definicoes','segredos','contas','convites','pedidos','modelos','ficheiros','sessoes','tentativas','aparelhos','ads','anunciantes','historico','pastas','guardados','vigias','novidades','pesquisas','recolhas','minas','atividade','gastos','partilhas','inspecoes'] loop execute format('alter table %I enable row level security', t); end loop; end $r$;
 ${GUARDIAO_SQL}
 `

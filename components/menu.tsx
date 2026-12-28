@@ -1,5 +1,5 @@
 "use client"
-import { AltRoute, BarChart, Bookmark, BookmarkBorder, Calculate, Checklist, CleaningServices, Dashboard, Explore, Extension, FormatQuote, ImageSearch, Layers, Link as LinkIcon, Logout, Menu as MenuIcon, MenuOpen, MonitorHeart, NotificationsNone, Palette, People, PhoneIphone, Public, Search, Shield, Storefront, VpnKey, EmojiEvents, Description, UnfoldMore } from "@mui/icons-material"
+import { AltRoute, BarChart, Bookmark, BookmarkBorder, Calculate, Checklist, CleaningServices, Dashboard, Explore, Extension, FormatQuote, ImageSearch, Layers, Link as LinkIcon, Logout, Menu as MenuIcon, MenuOpen, MonitorHeart, NotificationsNone, Palette, People, PhoneIphone, Public, Search, Shield, Storefront, TravelExplore, VpnKey, EmojiEvents, Description, UnfoldMore } from "@mui/icons-material"
 import { AppBar, Avatar, Badge, Box, Chip, Divider, Drawer, IconButton, InputBase, LinearProgress, List, ListItemButton, ListItemIcon, ListItemText, Menu, MenuItem, Paper, Toolbar, Tooltip } from "@mui/material"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
@@ -11,10 +11,10 @@ import { Tema } from "./tema"
 import { pedir } from "./pedir"
 const L = 236
 type Item = [string, string, any]
-const PRINCIPAL: Item[] = [["/", "Painel", Dashboard], ["/explorar", "Explorar anúncios", Explore], ["/top", "Top da semana", EmojiEvents], ["/operacoes", "Mesma oferta", Layers], ["/funil", "Funil e cloaker", AltRoute], ["/modelos", "As minhas páginas", Description], ["/guardados", "Guardados", Bookmark], ["/vigias", "Alertas", NotificationsNone], ["/relatorio", "Relatório", BarChart], ["/extensao", "Extensão", Extension]]
+const PRINCIPAL: Item[] = [["/", "Painel", Dashboard], ["/explorar", "Explorar anúncios", Explore], ["/minerador", "Minerador", TravelExplore], ["/top", "Top da semana", EmojiEvents], ["/operacoes", "Mesma oferta", Layers], ["/funil", "Funil e cloaker", AltRoute], ["/modelos", "As minhas páginas", Description], ["/guardados", "Guardados", Bookmark], ["/vigias", "Alertas", NotificationsNone], ["/relatorio", "Relatório", BarChart], ["/extensao", "Extensão", Extension]]
 const EXTRAS: Item[] = [["/telemovel", "Pôr no telemóvel", PhoneIphone], ["/sites", "Sites e domínios", Public], ["/limpar", "Limpar metadados", CleaningServices], ["/ganchos", "Ganchos", FormatQuote], ["/calculadora", "Calculadora", Calculate]]
 const DONO: Item[] = [["/passos", "Próximos passos", Checklist], ["/contas", "Contas", People], ["/ligacoes", "Ligações", LinkIcon], ["/diagnostico", "Diagnóstico", MonitorHeart], ["/marca", "A minha marca", Palette]]
-const PEDE: Record<string, string> = { "/funil": "funil", "/modelos": "modelar", "/vigias": "alertas", "/relatorio": "relatorio", "/operacoes": "relatorio", "/extensao": "extensao" }
+const PEDE: Record<string, string> = { "/minerador": "pesquisar", "/funil": "funil", "/modelos": "modelar", "/vigias": "alertas", "/relatorio": "relatorio", "/operacoes": "relatorio", "/extensao": "extensao" }
 type Q = { sem: string[]; novas: number; dono: boolean; nome: string; curto?: boolean }
 function Itens({ novas, ao, curto, sem }: { sem: string[]; novas: number; ao?: () => void; curto?: boolean }) {
   const c = usePathname(), eu = (h: string) => (h === "/" ? c === "/" : c === h || c.startsWith(h + "/") || (h === "/explorar" && c.startsWith("/anuncio")))
