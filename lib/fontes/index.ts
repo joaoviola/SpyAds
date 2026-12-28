@@ -1,12 +1,12 @@
 import "server-only"
-import { juntar } from "../ads"
+import { aplicarTopo, juntar } from "../ads"
 import { resumo } from "../cofre"
 import { ler, q } from "../db"
 import { Aviso } from "../aviso"
 import { dominioDe } from "../classificar"
 import { ALUGADAS, chaveOferta } from "../oferta"
-import { PADRAO, TIKTOK, TIKTOK_OFICIAL, UE, paisesDe } from "../regioes"
-import { metaMundial, tiktokMundial, type Pedido } from "./mundial"
+import { CENTRO, PADRAO, TIKTOK, TIKTOK_OFICIAL, UE, nomePais, paisesDe } from "../regioes"
+import { metaMundial, tiktokMundial, topTikTok, type Pedido } from "./mundial"
 import { metaOficial, tiktokOficial } from "./oficial"
 
 export async function ligadas() {
@@ -18,9 +18,9 @@ type Resposta = { ids: string[]; total: number | null; seguinte: string | null; 
 export async function uma(rede: "meta" | "tiktok", p: Pedido): Promise<{ ids: string[]; total: number | null; seguinte: string | null }> {
   const L = await ligadas(), chave = resumo(JSON.stringify([rede, p, L.mundial]))
   const c = (await q("select ids, total, seguinte from pesquisas where chave = $1 and em > now() - interval '6 hours'", [chave]))[0]; if (c) return c
-  const fonte = rede === "meta" ? (L.mundial ? metaMundial : L.meta && (!p.pais || UE.includes(p.pais)) ? metaOficial : null) : L.tiktok ? tiktokOficial : L.mundial ? tiktokMundial : null
+  const fonte = rede === "meta" ? (L.mundial ? metaMundial : L.meta && (!p.pais || UE.includes(p.pais)) ? metaOficial : null) : L.mundial && p.pais && !TIKTOK_OFICIAL.includes(p.pais) && CENTRO.includes(p.pais) ? topTikTok : L.tiktok ? tiktokOficial : L.mundial ? tiktokMundial : null
   if (!fonte) throw new Aviso(rede === "meta" ? (L.meta ? "A porta oficial da Meta só mostra anúncios comerciais da Europa. Para Angola, Brasil e outros países, ligue a fonte mundial em Ligações ou use a extensão." : "Ainda não há nenhuma fonte ligada. Abra Ligações, ou use a extensão no computador.") : "O TikTok ainda não está ligado. Abra Ligações.", 412)
-  const r = await fonte(p), ids = await juntar(r.ads), termo = (p.q ?? "").replace(/"/g, "").trim().toLowerCase().slice(0, 60)
+  const r = await fonte(p), ids = await juntar(r.ads).then(async (x) => { await aplicarTopo(r.ads); return x }), termo = (p.q ?? "").replace(/"/g, "").trim().toLowerCase().slice(0, 60)
   // O TikTok não envia o texto do anúncio: guarda-se a palavra que o encontrou, para a pesquisa o voltar a mostrar.
   if (rede === "tiktok" && termo && ids.length) await q("update ads set achado = left(achado || ' | ' || $2::text, 2000) where id = any($1) and position($2::text in achado) = 0", [ids, termo])
   await q("insert into pesquisas (chave, ids, total, seguinte) values ($1, $2, $3, $4) on conflict (chave) do update set ids = excluded.ids, total = excluded.total, seguinte = excluded.seguinte, em = now()", [chave, ids, r.total, r.seguinte])
@@ -40,8 +40,15 @@ export async function aoVivo(f: { q?: string; dominio?: string; rede?: string; r
   if (f.rede === "tiktok" || (!f.rede && (L.tiktok || (f.link && L.mundial)))) {
     // O TikTok não deixa procurar pela ligação: procura-se pelo nome do site.
     if (f.link) base.q = casa.split(".")[0].replace(/-/g, " ")
-    const ps = paises.filter((x) => (L.tiktok ? TIKTOK_OFICIAL : TIKTOK).includes(x))
-    if (paises.length && !ps.length) { if (f.rede === "tiktok") avisos.push(f.pais ? "O TikTok não deixa pesquisar esse país. Aparecem só os da Europa que também correm lá." : "O TikTok não publica os anúncios desses países. Mudei a pesquisa para todos os que ele mostra."); if (f.rede === "tiktok" && (!f.pais || termo)) tarefas.push(uma("tiktok", { ...base, pais: "" })) } else for (const pais of ps.length ? ps.slice(0, 1) : [""]) tarefas.push(uma("tiktok", { ...base, pais }))
+    const da = L.tiktok ? TIKTOK_OFICIAL : TIKTOK, dentro = paises.filter((x) => da.includes(x)).slice(0, 3), fora = paises.filter((x) => !da.includes(x)), centro = fora.filter((x) => CENTRO.includes(x)).slice(0, 3)
+    for (const pais of dentro) tarefas.push(uma("tiktok", { ...base, pais }))
+    if (!paises.length) tarefas.push(uma("tiktok", { ...base, pais: "" }))
+    if (f.rede === "tiktok" && fora.length) {
+      if (L.mundial) for (const pais of centro) tarefas.push(uma("tiktok", { pais, ordem: base.ordem, ...(base.desde ? { desde: base.desde } : {}) }))
+      else avisos.push(`O acesso oficial do TikTok só pesquisa a Europa. Para ${fora.slice(0, 3).map(nomePais).join(", ")}, ligue a fonte mundial ou use a extensão.`)
+      // Mesmo sem poder pedir o país, uma palavra de lá costuma trazer alguns.
+      if (termo && L.tiktok) tarefas.push(uma("tiktok", { ...base, pais: "" }))
+    }
   }
   const rs = await Promise.allSettled(tarefas), bons = rs.filter((r) => r.status === "fulfilled").map((r: any) => r.value), maus = rs.filter((r) => r.status === "rejected").map((r: any) => r.reason)
   if (!bons.length && maus.length) throw maus[0]

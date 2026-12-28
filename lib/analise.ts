@@ -23,6 +23,8 @@ export function briefing(a: Ad, produto: string, publico: string) {
 /** Porque é que está neste nível, com as regras à vista. São os sinais que se conseguem ver de fora: a rede não publica vendas. */
 export function porque(a: Ad): { bom: boolean; t: string }[] {
   const d = a.dias ?? 0, n = a.total ?? 0
+  const c = a.detalhes.ctr
+  if (!a.inicio && a.nota > 0) return [{ bom: c != null && c <= 0.2, t: c != null ? `O TikTok põe-no nos ${Math.max(1, Math.round(c * 100))}% com mais cliques do setor.` : "O TikTok escolheu-o para a lista dos melhores anúncios." }, ...(a.detalhes.gostos ? [{ bom: a.detalhes.gostos >= 1000, t: `${a.detalhes.gostos.toLocaleString("pt-PT")} gostos.` }] : []), ...(a.detalhes.orcamento ? [{ bom: /high/i.test(a.detalhes.orcamento), t: `Investimento ${/high/i.test(a.detalhes.orcamento) ? "alto" : /medium/i.test(a.detalhes.orcamento) ? "médio" : "baixo"}, segundo o TikTok.` }] : []), { bom: false, t: "Esta lista não diz há quantos dias o anúncio corre." }]
   return [
     { bom: a.ativo && d >= 14, t: !a.ativo ? "Está parado. Quem está a vender não desliga." : d >= 30 ? `${d} dias seguidos no ar. Um anúncio que perde dinheiro é desligado muito antes.` : d >= 14 ? `${d} dias no ar: já passou a fase de teste.` : `Só ${d} ${d === 1 ? "dia" : "dias"} no ar. Antes dos 14 dias ainda se está a testar.` },
     { bom: a.versoes >= 3, t: a.versoes >= 3 ? `${a.versoes} versões do mesmo criativo. Só se duplica o que resulta.` : a.versoes === 2 ? "Duas versões: ainda está a comparar." : "Uma só versão: ainda não está a escalar." },

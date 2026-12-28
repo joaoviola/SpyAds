@@ -6,6 +6,11 @@ import { PADRAO, paisesDe } from "./regioes"
 export type Procura = Record<string, string | string[] | undefined>
 const u = (x: unknown) => (typeof x === "string" ? x.trim().slice(0, 200) : ""), n = (x: unknown) => { const v = parseInt(u(x), 10); return Number.isFinite(v) && v >= 0 && v <= 10_000_000 ? v : undefined }
 /** O mesmo endereço dá sempre a mesma pesquisa: página, exportação e partilha usam isto. */
+/** O que uma lista mostra quando não se escolhe nada: tudo o que está no ar, de todo o mundo, sem repetidos. Todas as páginas usam isto, para os números baterem certo. */
+export async function filtroLista(p: Procura): Promise<Filtro> {
+  const dentro = !!(p.anunciante || p.vigia), f = await lerFiltro({ ...p, regiao: p.regiao ?? "todas", estado: p.estado ?? (p.link ? "todos" : "ativos") })
+  return { ...f, estado: f.estado === "todos" ? "" : f.estado, unicos: !dentro && !p.link && !p.multi && !p.pixel, semBloqueados: !dentro && !p.link }
+}
 export async function lerFiltro(p: Procura): Promise<Filtro> {
   const pais = /^[A-Z]{2}$/.test(u(p.pais)) ? u(p.pais) : "", cat = u(p.categoria)
   // Um só filtro de tempo: novo-7 são os lançados nos últimos 7 dias, mais-30 os que correm há 30 ou mais.

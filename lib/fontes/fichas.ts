@@ -6,11 +6,11 @@ import { chaveOferta, eAfiliado } from "../oferta"
 import { segredo } from "../cofre"
 import { tokenTikTok } from "./oficial"
 import { explicar, fichaTikTok, type Falha } from "./tiktok"
-const POR_DIA = 600
+const POR_DIA = 3000
 /** Vai buscar ao TikTok a legenda, a página de venda e os países de cada anúncio. Grátis, uma vez por anúncio. */
 export async function fichas(ids: string[] | null, max = 12, tempo = 8_000): Promise<{ feitas: number; falha?: Falha }> {
   if (!(await segredo("tiktok_key"))) return { feitas: 0 }
-  const l = (await q("select id from ads where rede = 'tiktok' and detalhes->>'em' is null and ($1::text[] is null or id = any($1)) order by visto desc, id limit $2", [ids, max])).map((x) => x.id as string); if (!l.length) return { feitas: 0 }
+  const l = (await q("select id from ads where rede = 'tiktok' and length(id) < 25 and detalhes->>'em' is null and ($1::text[] is null or id = any($1)) order by visto desc, id limit $2", [ids, max])).map((x) => x.id as string); if (!l.length) return { feitas: 0 }
   const n = (await q("insert into tentativas values ('fichas-tiktok', $1, now() + interval '1 day') on conflict (chave) do update set n = case when tentativas.ate < now() then excluded.n else tentativas.n + excluded.n end, ate = case when tentativas.ate < now() then excluded.ate else tentativas.ate end returning n", [l.length]))[0].n
   if (n > POR_DIA && l.length > 1) return { feitas: 0 }
   const t = await tokenTikTok(), fim = Date.now() + tempo; let feitas = 0, falha: Falha | undefined
@@ -21,7 +21,7 @@ export async function fichas(ids: string[] | null, max = 12, tempo = 8_000): Pro
 }
 /** Os endereços dos vídeos do TikTok caducam. Quando um deixa de abrir, pede-se outro e guarda-se. */
 export async function renovar(id: string): Promise<{ tipo: string; url: string }[] | null> {
-  if (!id.startsWith("tiktok:") || !(await segredo("tiktok_key"))) return null
+  if (!id.startsWith("tiktok:") || id.length > 24 || !(await segredo("tiktok_key"))) return null
   // Um pedido repetido não pode gastar o limite do TikTok: três tentativas por anúncio e por hora.
   const n = (await q("insert into tentativas values ($1, 1, now() + interval '1 hour') on conflict (chave) do update set n = case when tentativas.ate < now() then 1 else tentativas.n + 1 end, ate = case when tentativas.ate < now() then excluded.ate else tentativas.ate end returning n", [`renovar:${id}`]))[0].n; if (n > 3) return null
   const m = (await fichaTikTok(await tokenTikTok(), id.slice(7))).ficha?.media; if (!m?.length) return null

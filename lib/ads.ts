@@ -7,20 +7,27 @@ import { classificar, dominioDe, idiomaDe, ligacao, type Categoria } from "./cla
 export interface Media { tipo: "imagem" | "video"; url: string; capa?: string }
 export interface Novo {
   id: string; rede: "meta" | "tiktok"; anunciante_id: string; anunciante: string; perfil?: string; texto?: string; titulo?: string; cta?: string; link?: string; legenda?: string
-  plataformas: string[]; paises?: string[]; inicio?: string | null; fim?: string | null; ativo: boolean; alcance?: number | null; versoes?: number; posicao?: number | null; formato?: string; media?: Media[]; links?: string[]; colecao?: string; origem: string; total?: number | null; thumb?: string | null; hash?: string | null
+  plataformas: string[]; paises?: string[]; inicio?: string | null; fim?: string | null; ativo: boolean; alcance?: number | null; versoes?: number; posicao?: number | null; formato?: string; media?: Media[]; links?: string[]; colecao?: string; origem: string; total?: number | null; thumb?: string | null; hash?: string | null; top?: Topo
 }
 /** O que a rede publica sobre quem viu. Só existe para anúncios mostrados na Europa e no Reino Unido. */
-export interface Detalhes { em: string; alcance: number | null; paises: [string, number][]; idades: [string, number, number][]; publico: string; seguidores: number | null; gostos: number | null; pagador: string; objetivo?: string; sistemas?: string; faixas?: string; lista?: string }
+/** O que o Creative Center diz de um anúncio: a posição em cliques (0.09 = nos 9% melhores), gostos e nível de investimento. */
+export interface Topo { ctr: number | null; gostos: number | null; orcamento: string; objetivo: string; setor: string }
+export interface Detalhes { ctr?: number | null; orcamento?: string; setor?: string; em: string; alcance: number | null; paises: [string, number][]; idades: [string, number, number][]; publico: string; seguidores: number | null; gostos: number | null; pagador: string; objetivo?: string; sistemas?: string; faixas?: string; lista?: string }
 export interface Ad {
   id: string; rede: "meta" | "tiktok"; anunciante_id: string; anunciante: string; perfil: string; texto: string; titulo: string; cta: string; link: string; dominio: string; plataformas: string[]; paises: string[]
-  inicio: string | null; fim: string | null; ativo: boolean; alcance: number | null; versoes: number; formato: string; media: Media[]; links: string[]; biblioteca: string; categoria: Categoria; origem: string; oferta: string; afiliado: boolean; detalhes: Partial<Detalhes>; cobra: string[]; pixels: string[]; tela: string; mapeado: boolean
+  inicio: string | null; fim: string | null; ativo: boolean; alcance: number | null; versoes: number; formato: string; media: Media[]; links: string[]; biblioteca: string; categoria: Categoria; origem: string; oferta: string; afiliado: boolean; detalhes: Partial<Detalhes>; cobra: string[]; pixels: string[]; tela: string; mapeado: boolean; nota: number
   tem_thumb: boolean; dias: number | null; parado: number | null; pontos: number; total: number | null; guardado: boolean; visto: string
 }
 const corta = (s: unknown, n: number) => String(s ?? "").replace(/\u0000/g, "").trim().slice(0, n)
 const dia = (s: unknown) => { const m = /^(\d{4}-\d{2}-\d{2})/.exec(String(s ?? "")); return m && !Number.isNaN(Date.parse(m[1])) ? m[1] : null }
 const conta = (n: unknown, max = 2_000_000_000) => { const x = Math.round(Number(n)); return n == null || !Number.isFinite(x) || x < 0 ? null : Math.min(x, max) }
-export const bibliotecaDe = (rede: string, id: string) => (rede === "meta" ? `https://www.facebook.com/ads/library/?id=${id}` : `https://library.tiktok.com/ads/detail/?ad_id=${id}`)
+export const bibliotecaDe = (rede: string, id: string) => (rede === "meta" ? `https://www.facebook.com/ads/library/?id=${id}` : id.length > 17 ? `https://ads.tiktok.com/business/creativecenter/topads/${id}/pc/en` : `https://library.tiktok.com/ads/detail/?ad_id=${id}`)
 
+/** Anúncios do Creative Center: o TikTok já os escolheu pelo desempenho, mas não diz desde quando correm. A nota vem da posição em cliques. */
+export async function aplicarTopo(l: Novo[]) {
+  const t = l.filter((a) => a.top).map((a) => { const c = a.top!.ctr; return { id: `${a.rede}:${a.id}`, nota: c == null ? 46 : c <= 0.1 ? 78 : c <= 0.2 ? 68 : c <= 0.5 ? 56 : 46, d: { em: new Date().toISOString().slice(0, 10), alcance: null, paises: [], idades: [], publico: "", seguidores: null, pagador: "", ...a.top } } })
+  if (t.length) await q("update ads set nota = x.nota, detalhes = x.d from jsonb_to_recordset(($1::text)::jsonb) as x(id text, nota int, d jsonb) where ads.id = x.id", [JSON.stringify(t)])
+}
 /** Junta anúncios à biblioteca. Nunca apaga o que já se sabia só porque uma fonte veio mais pobre. */
 export async function juntar(lista: Novo[]): Promise<string[]> {
   const uns = new Map<string, any>(), donos = new Map<string, any>()
@@ -51,11 +58,11 @@ export async function juntar(lista: Novo[]): Promise<string[]> {
 
 // Quantos anúncios ativos tem a página: o número da rede, ou, sem ele, os que já vimos.
 const VISTA = `from (select ads.*, coalesce(d.total, (select count(*)::int from ads x where x.rede = ads.rede and x.anunciante_id = ads.anunciante_id and x.ativo and x.anunciante_id <> '')) as total from ads left join anunciantes d on d.rede = ads.rede and d.id = ads.anunciante_id) a`
-const FORCA = "forca(a.inicio, a.fim, a.ativo, a.versoes, a.total, cardinality(a.plataformas), a.alcance, a.posicao)"
-const COLUNAS = `a.id, a.rede, a.anunciante_id, a.anunciante, a.perfil, a.texto, a.titulo, a.cta, a.link, a.dominio, a.plataformas, a.paises, a.inicio::text, a.fim::text, a.ativo, a.alcance, a.versoes, a.formato, a.media, a.links, a.biblioteca, a.categoria, a.origem, a.cobra, a.tela, a.pixels, a.mapeado is not null as mapeado, a.oferta, a.afiliado, a.detalhes, a.thumb is not null as tem_thumb,
+const FORCA = "greatest(forca(a.inicio, a.fim, a.ativo, a.versoes, a.total, cardinality(a.plataformas), a.alcance, a.posicao), case when a.ativo then a.nota else 0 end)"
+const COLUNAS = `a.id, a.rede, a.anunciante_id, a.anunciante, a.perfil, a.texto, a.titulo, a.cta, a.link, a.dominio, a.plataformas, a.paises, a.inicio::text, a.fim::text, a.ativo, a.alcance, a.versoes, a.formato, a.media, a.links, a.biblioteca, a.categoria, a.origem, a.cobra, a.tela, a.pixels, a.mapeado is not null as mapeado, a.oferta, a.afiliado, a.detalhes, a.nota, a.thumb is not null as tem_thumb,
   (case when a.ativo then current_date else coalesce(a.fim, current_date) end - a.inicio)::int as dias, (case when a.ativo then null else current_date - a.fim end)::int as parado, ${FORCA} as pontos, a.total, a.visto::text`
 
-export interface Filtro { q?: string; rede?: string; categoria?: string; paises?: string[]; estado?: string; formato?: string; dominio?: string; anunciante?: string; minDias?: number; maxDias?: number; minPontos?: number; minVersoes?: number; ordem?: string; ids?: string[]; pasta?: string; guardados?: boolean; vigia?: string; vistoDias?: number; unicos?: boolean; minTotal?: number; destino?: string; idioma?: string; site?: string; link?: string; multi?: boolean; tambem?: boolean; pixel?: string; tela?: string; minAlcance?: number; nivel?: string; plataforma?: string; semBloqueados?: boolean; tiktokLivre?: boolean; pagina?: number; por?: number }
+export interface Filtro { q?: string; rede?: string; categoria?: string; paises?: string[]; estado?: string; formato?: string; dominio?: string; anunciante?: string; minDias?: number; maxDias?: number; minPontos?: number; minVersoes?: number; ordem?: string; ids?: string[]; pasta?: string; guardados?: boolean; vigia?: string; vistoDias?: number; unicos?: boolean; minTotal?: number; destino?: string; idioma?: string; site?: string; link?: string; multi?: boolean; tambem?: boolean; pixel?: string; tela?: string; minAlcance?: number; nivel?: string; plataforma?: string; semBloqueados?: boolean; pagina?: number; por?: number }
 export const COLOCACOES: Record<string, string> = { facebook: "Facebook", instagram: "Instagram", threads: "Threads", audience_network: "Audience Network", marketplace: "Marketplace" }
 const eCasa = (l: string[]) => `(${l.map((d) => `a.dominio = '${d}' or a.dominio like '%.${d}'`).join(" or ")})`
 // Texto fixo, nunca vindo de fora.
@@ -66,13 +73,15 @@ const ORDEM: Record<string, string> = { forca: `${FORCA} desc, a.inicio desc nul
 const DROP = PLATAFORMAS.filter((x) => x.grupo === "drop" && !["shopee", "temu", "aliexpress"].includes(x.id)).map((x) => x.id)
 /** Só nesta rede. O Messenger e o Marketplace são do Facebook: não contam como outra. */
 const soEm = (r: string) => `a.plataformas <@ ${r === "facebook" ? "array['facebook','messenger','marketplace']" : `array['${Object.hasOwn(COLOCACOES, r) ? r : ""}']`}::text[]`
+/** A mesma página com o mesmo texto conta uma só vez. A escolha faz-se depois dos filtros: assim nenhum filtro esconde o grupo inteiro, e as contas batem certo com as listas. */
+const UM = "(case when a.anunciante_id <> '' and coalesce(nullif(a.texto, ''), a.titulo) <> '' then a.rede || '|' || a.anunciante_id || '|' || md5(coalesce(nullif(a.texto, ''), a.titulo)) else a.id end)"
 const naRede = (r: string, junto = false) => r === "tiktok" ? "a.rede = 'tiktok'" : r === "marketplace" ? "a.rede = 'meta' and ('marketplace' = any(a.plataformas) or a.link ~* 'facebook[.]com/marketplace')" : Object.hasOwn(COLOCACOES, r) ? `a.rede = 'meta' and '${r}' = any(a.plataformas)${junto ? "" : ` and ${soEm(r)}`}` : "true"
 function monta(f: Filtro, conta: string) {
   const p: unknown[] = [], onde: string[] = [], v = (x: unknown) => `$${p.push(x)}`
   for (const t of (f.q ?? "").split(/\s+/).filter(Boolean).slice(0, 8)) { const k = v(`%${t.replace(/[\\%_]/g, "\\$&")}%`); onde.push(`(a.texto ilike ${k} or a.titulo ilike ${k} or a.anunciante ilike ${k} or a.dominio ilike ${k} or a.link ilike ${k} or a.achado ilike ${k})`) }
   if (f.rede) onde.push(naRede(f.rede, f.tambem))
   if (f.categoria === "dropshipping") onde.push(`(a.categoria = 'dropshipping' or (a.categoria in ('fisico', 'outro') and a.cobra && ${v(DROP)}::text[]))`); else if (f.categoria) onde.push(`a.categoria = ${v(f.categoria)}`)
-  if (f.paises?.length) onde.push(`(${f.tiktokLivre ? "a.rede = 'tiktok' or " : ""}a.paises && ${v(f.paises)}::text[])`)
+  if (f.paises?.length) onde.push(`a.paises && ${v(f.paises)}::text[]`)
   if (f.estado === "ativos") onde.push("a.ativo"); if (f.estado === "parados") onde.push("not a.ativo")
   if (f.formato) onde.push(`a.formato = ${v(f.formato)}`)
   if (f.dominio) { const d = f.dominio.toLowerCase().replace(/[\\%_]/g, "\\$&"); onde.push(`(a.dominio = ${v(f.dominio.toLowerCase())} or a.dominio like ${v(`%.${d}`)})`) }
@@ -96,20 +105,36 @@ function monta(f: Filtro, conta: string) {
   if (f.ids) onde.push(`a.id = any(${v(f.ids)}::text[])`)
   if (f.guardados) onde.push(`exists(select 1 from guardados g where g.ad = a.id and g.conta = ${v(conta)}${f.pasta ? ` and g.pasta = ${v(f.pasta)}` : ""})`)
   if (f.vigia) onde.push(`exists(select 1 from novidades n join vigias w on w.id = n.vigia where n.ad = a.id and n.vigia = ${v(f.vigia)} and w.conta = ${v(conta)})`)
-  // Nas tendências, a mesma página com o mesmo texto aparece uma só vez.
-  if (f.unicos) onde.push(`not exists(select 1 from ads z where z.rede = a.rede and z.anunciante_id = a.anunciante_id and a.anunciante_id <> '' and coalesce(nullif(a.texto, ''), a.titulo) <> '' and coalesce(nullif(z.texto, ''), z.titulo) = coalesce(nullif(a.texto, ''), a.titulo) and z.ativo and (z.versoes > a.versoes or (z.versoes = a.versoes and z.id < a.id))${f.paises?.length && !f.tiktokLivre ? ` and z.paises && ${v(f.paises)}::text[]` : ""})`)
-  return { p, v, w: onde.length ? `where ${onde.join(" and ")}` : "" }
+  return { p, v, w: onde.length ? `where ${onde.join(" and ")}` : "", chave: f.unicos ? UM : "a.id" }
+}
+const DIMENSOES = { pais: "a.paises", formato: "array[a.formato]", dominio: "array[a.dominio]", anunciante: "array[a.rede || ':' || a.anunciante_id]", categoria: `array[a.categoria] || case when a.categoria in ('fisico', 'outro') and a.cobra && '{${DROP.join(",")}}'::text[] then array['dropshipping'] else '{}'::text[] end` }
+/** Conta na base, com a mesma regra da lista que cada linha abre. */
+export async function contarPor(f: Filtro, conta: string, d: keyof typeof DIMENSOES, max = 6): Promise<{ k: string; n: number; nome: string }[]> {
+  const { p, v, w, chave } = monta(d === "anunciante" ? { ...f, unicos: false } : f, conta)
+  return q(`select k, count(distinct ${chave})::int as n, max(a.anunciante) as nome ${VISTA} cross join lateral unnest(${DIMENSOES[d]}) k ${w ? `${w} and` : "where"} k <> '' and k !~ ':$' group by k order by n desc, k limit ${v(max)}::int`, p)
+}
+const DIAS_AR = "(case when a.ativo then current_date else coalesce(a.fim, current_date) end - a.inicio)"
+/** Os números grandes do Painel e do Relatório, numa só pergunta. */
+export async function resumir(f: Filtro, conta: string) {
+  const { p, w, chave } = monta({ ...f, estado: "" }, conta), c = (s: string, n: string) => `count(distinct ${chave}) filter (where ${s})::int as "${n}"`
+  return (await q(`select ${[["true", "tudo"], ["a.ativo", "ativos"], ["not a.ativo", "parados"], [`a.ativo and ${FORCA} >= 65`, "vencedor"], [`a.ativo and ${FORCA} between 45 and 64`, "promissor"], ["a.ativo and a.inicio >= current_date - 7", "novo-7"], ["a.ativo and a.inicio >= current_date - 30", "novo-30"], [`a.ativo and ${DIAS_AR} >= 30`, "mais-30"], [`a.ativo and ${DIAS_AR} >= 90`, "mais-90"]].map(([s, n]) => c(s, n)).join(", ")} ${VISTA} ${w}`, p))[0] as Record<string, number>
+}
+/** Quantos há em cada país e em cada região, com os outros filtros aplicados. Evita escolher às cegas. */
+export async function contarPaises(f: Filtro, conta: string, regioes: { id: string; paises: string[] }[]): Promise<{ paises: Record<string, number>; regioes: Record<string, number> }> {
+  const { p, v, w, chave } = monta({ ...f, paises: undefined }, conta), rs = regioes.filter((r) => r.paises.length)
+  const [a, b] = await Promise.all([q<{ c: string; n: number }>(`select c, count(distinct ${chave})::int as n ${VISTA} cross join unnest(a.paises) c ${w} group by c`, [...p]), (() => { const s = `select count(distinct ${chave})::int as r_todas${rs.map((r, i) => `, count(distinct ${chave}) filter (where a.paises && ${v(r.paises)}::text[])::int as r${i}`).join("")} ${VISTA} ${w}`; return q(s, p) })()])
+  return { paises: Object.fromEntries(a.map((x) => [x.c, x.n])), regioes: { todas: b[0].r_todas, ...Object.fromEntries(rs.map((r, i) => [r.id, b[0][`r${i}`]])) } }
 }
 /** Quantos há em cada rede, com os mesmos filtros. Uma só pergunta à base, em vez de uma por rede. */
 export async function contarRedes(f: Filtro, conta: string, redes: string[]): Promise<{ so: Record<string, number>; junto: Record<string, number> }> {
-  const { p, w } = monta({ ...f, rede: "" }, conta), r = (await q(`select ${redes.flatMap((x, i) => [`count(*) filter (where ${naRede(x)})::int as s${i}`, `count(*) filter (where ${naRede(x, true)})::int as j${i}`]).join(", ")} ${VISTA} ${w}`, p))[0]
+  const { p, w, chave } = monta({ ...f, rede: "" }, conta), r = (await q(`select ${redes.flatMap((x, i) => [`count(distinct ${chave}) filter (where ${naRede(x)})::int as s${i}`, `count(distinct ${chave}) filter (where ${naRede(x, true)})::int as j${i}`]).join(", ")} ${VISTA} ${w}`, p))[0]
   return { so: Object.fromEntries(redes.map((x, i) => [x, r[`s${i}`]])), junto: Object.fromEntries(redes.map((x, i) => [x, r[`j${i}`]])) }
 }
 /** Pesquisa na biblioteca própria. Tudo o que vem de fora entra como parâmetro. */
 export async function procurar(f: Filtro, conta = "", contado?: Promise<number>): Promise<{ ads: Ad[]; total: number }> {
-  const { p, v, w } = monta(f, conta), por = Math.min(f.por ?? 24, 2000), antes = [...p]
-  const soma = contado ?? q(`select count(*)::int as n ${VISTA} ${w}`, antes).then((r) => r[0].n as number)
-  const eu = v(conta), lista = q<Ad>(`select ${COLUNAS}, exists(select 1 from guardados g where g.ad = a.id and g.conta = ${eu}) as guardado ${VISTA} ${w} order by ${ORDEM[f.ordem ?? "forca"] ?? ORDEM.forca}, a.id limit ${v(por)}::int offset ${v(Math.max(0, (f.pagina ?? 1) - 1) * por)}::int`, p)
+  const { p, v, w, chave } = monta(f, conta), por = Math.min(f.por ?? 24, 2000), antes = [...p]
+  const soma = contado ?? q(`select count(distinct ${chave})::int as n ${VISTA} ${w}`, antes).then((r) => r[0].n as number)
+  const eu = v(conta), lista = q<Ad>(`select ${COLUNAS}, exists(select 1 from guardados g where g.ad = a.id and g.conta = ${eu}) as guardado ${f.unicos ? `from (select a.*, row_number() over (partition by ${chave} order by a.ativo desc, a.versoes desc, a.id) as vez ${VISTA} ${w}) a where a.vez = 1` : `${VISTA} ${w}`} order by ${ORDEM[f.ordem ?? "forca"] ?? ORDEM.forca}, a.id limit ${v(por)}::int offset ${v(Math.max(0, (f.pagina ?? 1) - 1) * por)}::int`, p)
   const [ads, total] = await Promise.all([lista, soma]); return { ads, total }
 }
 export const umAd = async (id: string, conta = "") => (await procurar({ ids: [id], por: 1 }, conta)).ads[0] as Ad | undefined

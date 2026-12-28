@@ -64,6 +64,17 @@ export async function tiktokMundial(p: Pedido) {
   return { ads: (j.ads ?? []).map((a: any, i: number) => lerTikTok(a, i, p.pais ?? "")) as Novo[], total: Number(j.search_information?.total_results) || null, seguinte: (j.pagination?.next_page_token as string) ?? null }
 }
 
+/** Creative Center: os 20 anúncios do TikTok com melhor desempenho num país, incluindo Estados Unidos, Brasil e México. Não aceita palavra. */
+export async function topTikTok(p: Pedido) {
+  const j = await pedir({ engine: "tiktok_creative_center", data_type: "top_ads", ...(p.pais ? { country: p.pais } : {}), time_period: p.desde && Date.now() - Date.parse(p.desde) < 8 * 86400_000 ? "last_7_days" : "last_30_days", sort_by: p.ordem === "novos" ? "for_you" : "ctr", num: "20" })
+  return { ads: (j.ads ?? []).map((a: any, i: number) => lerTopo(a, i, p.pais ?? "")) as Novo[], total: Number(j.search_information?.total_results) || null, seguinte: null }
+}
+const nm = (x: any) => (x != null && x !== "" && Number.isFinite(Number(x)) ? Number(x) : null)
+export function lerTopo(a: any, i: number, pais: string): Novo {
+  const url = Object.values(a.video_links ?? {}).find((x) => typeof x === "string") ?? a.video_link
+  return { id: String(a.id ?? ""), rede: "tiktok", anunciante_id: a.brand_name ? `n:${a.brand_name}`.slice(0, 60) : "", anunciante: a.brand_name || "Marca não indicada", titulo: a.title ?? "", plataformas: ["tiktok"], paises: pais ? [pais] : [], ativo: true, posicao: i + 1, formato: "video", media: url ? [{ tipo: "video", url: String(url), capa: a.thumbnail }] : a.thumbnail ? [{ tipo: "imagem", url: a.thumbnail }] : [], origem: "centro", top: { ctr: nm(a.ctr_percentile), gostos: nm(a.likes), orcamento: String(a.budget ?? "").slice(0, 20), objetivo: String(a.objective ?? "").slice(0, 60), setor: String(a.industry ?? "").slice(0, 80) } }
+}
+
 /** Alcance, idades e países de um anúncio. A rede só os publica para o que foi mostrado na Europa e no Reino Unido. */
 export function lerDetalhes(j: any): Detalhes {
   const t = j.transparency_by_location ?? {}, ls = [t.eu_transparency ?? j.aaa_info, t.uk_transparency].filter(Boolean), num = (x: any) => (Number.isFinite(Number(x)) && x != null && x !== "" ? Number(x) : null), paises = new Map<string, number>(), id = new Map<string, [number, number]>()

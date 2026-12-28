@@ -19,5 +19,8 @@ export const UE = ["AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "
 export const TIKTOK = [...UE, "CH", "NO", "IS", "LI", "TR"]
 /** Porta oficial. A lista publicada pelo TikTok inclui o Brasil, mas a API recusa-o ("BR is not supported", 27/12/2026). */
 export const TIKTOK_OFICIAL = [...UE, "CH", "NO", "IS", "LI"]
+/** Países em que o TikTok Creative Center mostra os anúncios com melhor desempenho. */
+export const CENTRO = ["AR", "AU", "BR", "CA", "CO", "FR", "DE", "ID", "IT", "JP", "MY", "MX", "NL", "PK", "PH", "RO", "SA", "SG", "ZA", "KR", "ES", "SE", "TH", "TR", "AE", "GB", "US", "VN"]
+export const centroDe = (pais: string) => `https://ads.tiktok.com/business/creativecenter/inspiration/topads/pc/en?period=30&region=${pais}`
 export const nomePais = (c: string) => PAISES[c] ?? c
 export function paisesDe(regiao: string, pais: string, locais: string[] = PADRAO) { if (pais) return [pais]; if (regiao === "locais") return locais; return REGIOES.find((r) => r.id === regiao)?.paises ?? [] }

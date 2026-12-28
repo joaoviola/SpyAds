@@ -16,6 +16,7 @@
   /** A mesma conta do site (função forca, em lib/esquema.ts), sem a posição na lista, que aqui não se sabe. */
   function forca(a) {
     const r = Math.round, t = Math.max(0, a.total || 0)
+    if (a.nota) return a.nota
     return Math.min(!a.ativo ? 44 : diasDe(a) < 14 || ((a.versoes || 1) < 3 && t < 10 && (a.alcance || 0) < 1e5) ? 64 : 100, (a.ativo ? 10 : 0) + Math.min(45, r(45 * Math.log(1 + diasDe(a)) / Math.log(91))) + Math.min(25, r(8 * Math.log(Math.max(1, a.versoes || 1)) / Math.LN2)) + Math.min(15, r(6 * Math.log10(1 + t))) + Math.min(5, (a.nredes || (a.plataformas || []).length) * 2) + Math.min(10, r(2 * Math.log10(1 + Math.max(0, a.alcance || 0)))))
   }
   const nivel = (p) => (p >= 65 ? 'vencedor' : p >= 45 ? 'promissor' : 'teste')
@@ -69,6 +70,12 @@
     for (const v of cartao.querySelectorAll('video')) { const s = v.currentSrc || v.src; if (/^https:/.test(s)) media.push({ tipo: 'video', url: s, ...(/^https:/.test(v.poster) ? { capa: v.poster } : {}) }) } for (const i of cartao.querySelectorAll('img')) if (/^https:/.test(i.src)) media.push({ tipo: 'imagem', url: i.src })
     return { id, rede: 'tiktok', anunciante: (ls[0] || '').slice(0, 200), anunciante_id: ls[0] ? `n:${ls[0]}`.slice(0, 60) : '', perfil: '', texto: '', titulo: '', cta: '', legenda: '', link: '', links: [], plataformas: ['tiktok'], nredes: 1, paises: /^[A-Z]{2}$/.test(pais) ? [pais] : [], inicio: d[0] || null, fim: ativo ? null : fim, ativo, versoes: 1, alcance: a ? numero(a[1]) : null, media, formato: media.some((m) => m.tipo === 'video') ? 'video' : 'imagem', total: null }
   }
+  function cartoesCentro(doc) { const l = []; for (const c of doc.querySelectorAll('[data-farejo-id]')) if (/^\d{8,25}$/.test(c.dataset.farejoId)) l.push({ id: c.dataset.farejoId, cartao: c, e: c }); return l }
+  /** Anúncio do Creative Center. O TikTok não diz desde quando corre: a nota vem da posição em cliques, como no site. */
+  function lerCentro({ id }, extra) {
+    const x = extra.get(id); if (!x) throw new Error('por ler'); const bom = (u) => (/^https:\/\//.test(u) ? u : ''), c = x.ctr, media = bom(x.video) ? [{ tipo: 'video', url: x.video, ...(bom(x.capa) ? { capa: x.capa } : {}) }] : bom(x.capa) ? [{ tipo: 'imagem', url: x.capa }] : []
+    return { id, rede: 'tiktok', anunciante: x.marca || 'Marca não indicada', anunciante_id: x.marca ? `n:${x.marca}`.slice(0, 60) : '', perfil: '', texto: '', titulo: x.titulo, cta: '', legenda: '', link: '', links: [], plataformas: ['tiktok'], nredes: 1, paises: /^[A-Z]{2}$/.test(x.pais) ? [x.pais] : [], inicio: null, fim: null, ativo: true, versoes: 1, alcance: null, media, formato: 'video', total: null, nota: c == null ? 46 : c <= 0.1 ? 78 : c <= 0.2 ? 68 : c <= 0.5 ? 56 : 46, top: { ctr: c, gostos: x.gostos, orcamento: x.orcamento, objetivo: x.objetivo, setor: '' } }
+  }
   const csv = (l) => { const c = (x) => { const s = String(x ?? '').replace(/\r?\n/g, ' '); return `"${(/^[=+\-@\t]/.test(s) ? "'" + s : s).replace(/"/g, '""')}"` }; return '\ufeff' + [['Força', 'Anunciante', 'Anúncios da página', 'Dias', 'Início', 'Ativo', 'Versões', 'Ligação', 'Todas as ligações', 'Título', 'Texto', 'Biblioteca'], ...l.map((a) => [forca(a), a.anunciante, a.total, diasDe(a), a.inicio, a.ativo ? 'sim' : 'não', a.versoes, a.link, a.links.join(' '), a.titulo, a.texto, a.rede === 'meta' ? `https://www.facebook.com/ads/library/?id=${a.id}` : `https://library.tiktok.com/ads/detail/?ad_id=${a.id}`])].map((x) => x.map(c).join(';')).join('\r\n') }
-  g.Farejo = { datas, numero, ligacao, forca, nivel, diasDe, escondidos, cartoesMeta, lerMeta, resultados, cartoesTikTok, lerTikTok, csv }
+  g.Farejo = { datas, numero, ligacao, forca, nivel, diasDe, escondidos, cartoesMeta, lerMeta, resultados, cartoesTikTok, lerTikTok, cartoesCentro, lerCentro, csv }
 })(globalThis)

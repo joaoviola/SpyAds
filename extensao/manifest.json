@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Farejo: anúncios vencedores",
   "short_name": "Farejo",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Marca os anúncios vencedores na Biblioteca da Meta e do TikTok e guarda-os na sua conta. Precisa de conta.",
   "permissions": [
     "storage",
@@ -46,7 +46,8 @@
       "matches": [
         "https://www.facebook.com/ads/library/*",
         "https://web.facebook.com/ads/library/*",
-        "https://library.tiktok.com/*"
+        "https://library.tiktok.com/*",
+        "https://ads.tiktok.com/business/creativecenter/*"
       ],
       "js": [
         "nucleo.js",
@@ -56,6 +57,16 @@
         "conteudo.css"
       ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://ads.tiktok.com/business/creativecenter/*"
+      ],
+      "js": [
+        "centro.js"
+      ],
+      "run_at": "document_idle",
+      "world": "MAIN"
     },
     {
       "matches": [

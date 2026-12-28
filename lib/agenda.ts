@@ -34,13 +34,22 @@ const TT: [string, string[]][] = [["PT", ["frete grátis", "curso", "promoção"
 export async function rondaTikTok(max: number) {
   if (!(await ligadas()).tiktok) return { feitas: 0, ids: [] as string[], erro: "" }
   const n = await ler<number>("roda_tiktok", 0), ids: string[] = []; let feitas = 0, erro = ""
-  await Promise.all(Array.from({ length: max }, async (_, i) => { const [pais, t] = TT[(n + i) % TT.length]; try { ids.push(...(await uma("tiktok", { q: t[Math.floor((n + i) / TT.length) % t.length], pais, estado: "ativos", formato: "video" })).ids); feitas++ } catch (e) { erro = (e as Error).message } }))
+  const fila = Array.from({ length: max }, (_, i) => i), um = async () => { for (let i = fila.shift(); i != null; i = fila.shift()) { const [pais, t] = TT[(n + i) % TT.length]; try { ids.push(...(await uma("tiktok", { q: t[Math.floor((n + i) / TT.length) % t.length], pais, estado: "ativos", formato: "video" })).ids); feitas++ } catch (e) { erro = (e as Error).message } } }
+  await Promise.all([um(), um(), um(), um()])
   if (feitas) await gravar("roda_tiktok", n + max); return { feitas, ids: [...new Set(ids)], erro }
 }
 /** Deixa anúncios prontos antes de alguém os pedir. No máximo uma vez a cada duas horas, e nunca faz a pessoa esperar. */
 export async function reabastecer() {
   const r = await q("insert into tentativas values ('reabastecer', 1, now() + interval '2 hours') on conflict (chave) do update set n = 1, ate = excluded.ate where tentativas.ate < now() returning n"); if (!r.length) return
-  const k = await rondaTikTok(4); await fichas(k.ids, 60, 25_000); await miniaturas(k.ids, 40)
+  const k = await rondaTikTok(TT.length); await fichas(k.ids, 200, 90_000); await miniaturas(k.ids, 80)
+}
+const MUNDO = ["US", "BR", "MX", "AR", "CO", "CA", "AE", "ZA", "AU", "SA", "ID", "PH", "JP", "KR", "TR", "TH", "MY", "SG", "VN", "PK"]
+/** O TikTok fora da Europa, pela fonte paga. Uma pesquisa traz os 20 melhores de um país. */
+export async function rondaMundo(max: number) {
+  if (max < 1 || !(await ligadas()).mundial) return { feitas: 0, ids: [] as string[] }
+  const n = await ler<number>("roda_mundo", 0), ids: string[] = []; let feitas = 0
+  for (let i = 0; i < max; i++) try { ids.push(...(await uma("tiktok", { pais: MUNDO[(n + i) % MUNDO.length], ordem: "forca" })).ids); feitas++ } catch { break }
+  await gravar("roda_mundo", n + feitas); return { feitas, ids }
 }
 export async function verVigias(max: number, conta = "") {
   const vs = await q("select v.* from vigias v join contas c on c.id = v.conta where c.ativa and ($2 = '' or v.conta = $2) order by visto asc nulls first limit $1", [max, conta]); let novos = 0; const ids: string[] = []
@@ -55,7 +64,7 @@ export async function verVigias(max: number, conta = "") {
 }
 /** Uma vez por dia. */
 export async function diaria() {
-  const plano = await ler<number>("automaticas", 6), v = await verVigias(Math.ceil(plano / 2)), t = await tendencias(plano), k = await rondaTikTok(4), k2 = k.feitas ? await rondaTikTok(4) : k
+  const plano = await ler<number>("automaticas", 6), v = await verVigias(Math.ceil(plano / 2)), t = await tendencias(Math.floor(plano / 2)), k = await rondaTikTok(TT.length), k2 = await rondaMundo(Math.ceil(plano / 2))
   for (let i = 0; i < 5; i++) if (!(await fichas(null, 48, 20_000).catch(() => ({ feitas: 0 }))).feitas) break
   await miniaturas([...new Set([...(t.ids ?? []), ...v.ids])], 90)
   await medir(400); await mapear(24).catch(() => 0)
