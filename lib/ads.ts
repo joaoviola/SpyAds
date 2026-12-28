@@ -8,7 +8,7 @@ import { classificar, dominioDe, idiomaDe, ligacao, type Categoria } from "./cla
 export interface Media { tipo: "imagem" | "video"; url: string; capa?: string }
 export interface Novo {
   id: string; rede: "meta" | "tiktok"; anunciante_id: string; anunciante: string; perfil?: string; texto?: string; titulo?: string; cta?: string; link?: string; legenda?: string
-  plataformas: string[]; paises?: string[]; inicio?: string | null; fim?: string | null; ativo: boolean; alcance?: number | null; versoes?: number; posicao?: number | null; formato?: string; media?: Media[]; links?: string[]; colecao?: string; origem: string; total?: number | null; thumb?: string | null; hash?: string | null; top?: Topo; medidas?: Medidas
+  plataformas: string[]; paises?: string[]; inicio?: string | null; fim?: string | null; ativo: boolean; alcance?: number | null; versoes?: number; posicao?: number | null; formato?: string; media?: Media[]; links?: string[]; colecao?: string; origem: string; total?: number | null; thumb?: string | null; hash?: string | null; top?: Topo; medidas?: Medidas & Partial<Detalhes>
 }
 /** O que a rede publica sobre quem viu. Só existe para anúncios mostrados na Europa e no Reino Unido. */
 /** O que o Creative Center diz de um anúncio: a posição em cliques (0.09 = nos 9% melhores), gostos e nível de investimento. */
@@ -18,7 +18,7 @@ export interface Detalhes extends Medidas { comentarios?: number | null; partilh
 export interface Ad {
   id: string; rede: "meta" | "tiktok"; anunciante_id: string; anunciante: string; perfil: string; texto: string; titulo: string; cta: string; link: string; dominio: string; plataformas: string[]; paises: string[]
   inicio: string | null; fim: string | null; ativo: boolean; alcance: number | null; versoes: number; formato: string; media: Media[]; links: string[]; biblioteca: string; categoria: Categoria; origem: string; oferta: string; afiliado: boolean; detalhes: Partial<Detalhes>; cobra: string[]; pixels: string[]; tela: string; mapeado: boolean; nota: number
-  tem_thumb: boolean; classe_max: number; ativo_em: string | null; criado: string; dias: number | null; parado: number | null; pontos: number; total: number | null; guardado: boolean; visto: string
+  tem_thumb: boolean; capa_pagina: boolean; classe_max: number; ativo_em: string | null; criado: string; dias: number | null; parado: number | null; pontos: number; total: number | null; guardado: boolean; visto: string
 }
 const corta = (s: unknown, n: number) => String(s ?? "").replace(/\u0000/g, "").trim().slice(0, n)
 const dia = (s: unknown) => { const m = /^(\d{4}-\d{2}-\d{2})/.exec(String(s ?? "")); return m && !Number.isNaN(Date.parse(m[1])) ? m[1] : null }
@@ -73,7 +73,7 @@ const DIAS = `greatest(0, ${FIM} - a.inicio)`
 const CLASSE = `(case when a.inicio is null then 0 ${CLASSES.slice(0, 5).map((c, i) => `when ${DIAS} <= ${c.max} then ${i + 1}`).join(" ")} else 6 end)`
 /** Os que interessam ver primeiro: Promissor para cima, ou nos 50% com mais cliques segundo o TikTok. */
 const FORTES = `(${CLASSE} >= 3 or a.nota >= 56)`
-const COLUNAS = `a.id, a.rede, a.anunciante_id, a.anunciante, a.perfil, a.texto, a.titulo, a.cta, a.link, a.dominio, a.plataformas, a.paises, a.inicio::text, a.fim::text, a.ativo, a.alcance, a.versoes, a.formato, a.media, a.links, a.biblioteca, a.categoria, a.origem, a.cobra, a.tela, a.pixels, a.mapeado is not null as mapeado, a.oferta, a.afiliado, a.detalhes, a.nota, a.thumb is not null as tem_thumb,
+const COLUNAS = `a.id, a.rede, a.anunciante_id, a.anunciante, a.perfil, a.texto, a.titulo, a.cta, a.link, a.dominio, a.plataformas, a.paises, a.inicio::text, a.fim::text, a.ativo, a.alcance, a.versoes, a.formato, a.media, a.links, a.biblioteca, a.categoria, a.origem, a.cobra, a.tela, a.pixels, a.mapeado is not null as mapeado, a.oferta, a.afiliado, a.detalhes, a.nota, a.thumb is not null as tem_thumb, a.capa_pagina,
   (case when a.inicio is null then null else ${DIAS} end)::int as dias, (case when a.ativo then null else current_date - a.fim end)::int as parado, ${CLASSE} as pontos, greatest(a.classe_max, ${CLASSE}) as classe_max, a.ativo_em::text, a.criado::date::text as criado, a.total, a.visto::text`
 
 export interface Filtro { q?: string; rede?: string; categoria?: string; paises?: string[]; estado?: string; formato?: string; dominio?: string; anunciante?: string; minDias?: number; maxDias?: number; minPontos?: number; minVersoes?: number; ordem?: string; ids?: string[]; pasta?: string; guardados?: boolean; vigia?: string; vistoDias?: number; unicos?: boolean; minTotal?: number; destino?: string; idioma?: string; site?: string; link?: string; multi?: boolean; tambem?: boolean; pixel?: string; tela?: string; minAlcance?: number; nivel?: string; plataforma?: string; semBloqueados?: boolean; pagina?: number; por?: number }

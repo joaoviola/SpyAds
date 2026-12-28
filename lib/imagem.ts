@@ -16,7 +16,7 @@ export async function tratar(b: Buffer) {
 /** A forma da peça diz para onde foi pensada: ao alto para Reels e Stories, quase quadrada para o feed. */
 export async function forma(b: Buffer): Promise<string> { try { const { width: w = 0, height: h = 0 } = await sharp(b).metadata(), k = w ? h / w : 0; return !k ? "" : k >= 1.6 ? "vertical" : k > 1.08 ? "retrato" : k >= 0.92 ? "quadrado" : "horizontal" } catch { return "" } }
 /** Mede as miniaturas que chegaram antes de isto existir. */
-export async function medir(max = 200) { for (const a of await q("select id, thumb from ads where thumb is not null and tela = '' limit $1", [max])) await q("update ads set tela = $2 where id = $1", [a.id, (await forma(a.thumb)) || "sem"]) }
+export async function medir(max = 200) { for (const a of await q("select id, thumb from ads where thumb is not null and not capa_pagina and tela = '' limit $1", [max])) await q("update ads set tela = $2 where id = $1", [a.id, (await forma(a.thumb)) || "sem"]) }
 /** As ligações da Meta e do TikTok expiram: guardamos uma cópia pequena logo que o anúncio chega. */
 export async function miniaturas(ids: string[], max = 40) {
   const l = await q("select id, media from ads where id = any($1) and thumb is null and not tentou and jsonb_array_length(media) > 0 limit $2", [ids, max])

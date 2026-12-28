@@ -32,6 +32,8 @@ const TT: [string, string[]][] = [["PT", ["frete grátis", "curso", "promoção"
   ["", ["frete grátis para todo o brasil", "parcele em até 12x", "cupom de desconto", "pague com pix"]], ["", ["envíos a todo méxico", "envíos a todo colombia", "pago contraentrega", "compra en línea"]], ["", ["free us shipping", "made in usa", "order today", "save 50%"]]]
 /** A roda do pulso: todas as palavras de todos os países, misturadas, mais as que levam às casas de pagamento. */
 const VOLTAS: [string, string][] = Array.from({ length: 4 }, (_, i) => TT.map(([p, t]) => [p, t[i]] as [string, string])).flat().concat([["", "acesso imediato"], ["", "ebook"], ["", "método"], ["PT", "curso online"], ["", "pagamento na entrega"], ["", "baixe o aplicativo"], ["", "mentoria"], ["", "supplement"], ["", "take the quiz"], ["", "instant access"], ["", "faça o quiz"], ["ES", "pago contra reembolso"], ["GB", "free trial"], ["", "envío gratis"], ["", "50% off"], ["", "ai tool"]])
+/** A mesma roda para o Facebook e o Instagram. A Meta procura no texto do anúncio, por isso as casas de venda também servem de palavra. */
+const VOLTAS_META: [string, string][] = [...["hotmart", "kiwify", "digistore24", "lovable.app", "frete grátis", "curso online", "ebook", "clickbank", "pague com pix", "acesso imediato", "eduzz", "myshopify.com", "vercel.app", "mentoria", "pagamento na entrega", "buy.stripe.com"].map((t) => ["", t] as [string, string]), ...TT.filter((x) => x[0]).flatMap(([p, t]) => t.map((y) => [p, y] as [string, string]))]
 /** O mesmo para o TikTok: um país e uma palavra de cada vez, na língua de lá. É grátis. */
 export async function rondaTikTok(max: number) {
   if (!(await ligadas()).tiktok) return { feitas: 0, ids: [] as string[], erro: "" }
@@ -53,7 +55,9 @@ export async function pulso() {
     // Cada palavra continua de onde tinha ficado; quando acaba, passa seis horas a descansar.
     const x = await uma("tiktok", { q: vez[1], pais: vez[0], estado: "ativos", paginas: 3, prazo: 15_000 }, true).catch(() => null); await fichas(x?.ids.slice(-40) ?? null, 40, 20_000).catch(() => 0)
   }
-  await fichas(null, 24, 10_000).catch(() => 0); await mapear(12).catch(() => 0); await miniaturas((await q("select id from ads where thumb is null and not tentou and ativo order by criado desc limit 24")).map((x) => x.id), 24).catch(() => 0); await arrumar(); return true
+  // A porta oficial da Meta é grátis e traz 50 de cada vez.
+  if (L.meta && !L.metaEspera && !L.mundial) { const n = await ler<number>("roda_meta", 0), [pais, t] = VOLTAS_META[n % VOLTAS_META.length]; await gravar("roda_meta", n + 1); await uma("meta", { q: t, pais, estado: "ativos" }, true).catch(() => null) }
+  await fichas(null, 24, 10_000).catch(() => 0); await mapear(18).catch(() => 0); await miniaturas((await q("select id from ads where thumb is null and not tentou and ativo order by criado desc limit 24")).map((x) => x.id), 24).catch(() => 0); await arrumar(); return true
 }
 /** A base grátis tem pouco espaço. As capas dos menos vistos saem primeiro: refazem-se quando alguém os abre. Os registos ficam. */
 export async function arrumar() { const n = (await q("select pg_database_size(current_database())::bigint as n"))[0].n; if (Number(n) > 380 * 1024 * 1024) await q("update ads set thumb = null, tentou = true where id in (select a.id from ads a where a.thumb is not null and not exists (select 1 from guardados g where g.ad = a.id) order by a.ativo, a.visto limit 1500)") }

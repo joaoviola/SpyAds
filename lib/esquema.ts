@@ -1,5 +1,5 @@
 import { GUARDIAO_SQL } from "./guardiao/esquema"
-export const VERSAO = "11"
+export const VERSAO = "12"
 /** Pode correr-se quantas vezes for preciso. */
 export const SQL = `
 create table if not exists definicoes (nome text primary key, valor jsonb not null);
@@ -37,6 +37,7 @@ alter table ads add column if not exists ativo_em date;
 alter table ads add column if not exists classe_max smallint not null default 0;
 alter table ads add column if not exists sites text[] not null default '{}';
 alter table ads add column if not exists feito text[] not null default '{}';
+alter table ads add column if not exists capa_pagina boolean not null default false;
 alter table ads add column if not exists nota int not null default 0;
 alter table ads add column if not exists achado text not null default '';
 -- Capas pretas, tiradas antes de se procurar um momento com imagem: voltam a ser tiradas.
@@ -69,7 +70,7 @@ create table if not exists partilhas (chave text primary key, id text not null u
 create table if not exists inspecoes (url text primary key, dados jsonb not null, em timestamptz not null default now());
 -- Páginas lidas antes de se saber distinguir um botão de uma peça do site: voltam a ser lidas.
 delete from inspecoes where dados ? 'saidas' and not dados ? 'botoes';
-update ads set mapeado = null where mapeado is not null;
+update ads set mapeado = null where mapeado is not null and rede = 'meta' and thumb is null;
 -- Páginas capturadas e editáveis. Cada uma é só da conta que a fez.
 create table if not exists modelos (id text primary key, conta text not null references contas(id) on delete cascade, nome text not null, origem text not null default '', ad text references ads(id) on delete set null, marca text not null default '', html text not null, css text not null default '', atributos jsonb not null default '{}', inicial text not null, modelado boolean not null default false, em timestamptz not null default now(), mudado timestamptz not null default now());
 create index if not exists modelos_conta on modelos (conta, mudado desc);

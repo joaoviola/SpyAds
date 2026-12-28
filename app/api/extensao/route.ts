@@ -17,7 +17,7 @@ export async function POST(req: Request) {
     let j: unknown; try { j = JSON.parse((await corpo(req, 4_000_000)).toString("utf8")) } catch (e) { if (e instanceof Aviso) throw e; throw new Aviso("Pedido mal formado.") }
     const v = forma.safeParse(j); if (!v.success) throw new Aviso("A extensão mandou dados que não percebi. Atualize-a.")
     const lista = v.data.ads.map((a) => ({ ...a, origem: "extensao" })), ids = await juntar(lista); await aplicarTopo(lista)
-    for (const a of v.data.ads) if (a.thumb) try { const t = await tratar(Buffer.from(a.thumb, "base64")); await q("update ads set thumb = $2, hash = $3::bigint, tela = $4 where id = $1", [`${a.rede}:${a.id}`, t.thumb, t.hash, await medida(t.thumb)]) } catch { /* imagem estragada: o anúncio fica sem capa */ }
+    for (const a of v.data.ads) if (a.thumb) try { const t = await tratar(Buffer.from(a.thumb, "base64")); await q("update ads set capa_pagina = false, thumb = $2, hash = $3::bigint, tela = $4 where id = $1", [`${a.rede}:${a.id}`, t.thumb, t.hash, await medida(t.thumb)]) } catch { /* imagem estragada: o anúncio fica sem capa */ }
     if (v.data.guardar) await q("insert into guardados (conta, ad) select $1, x from unnest($2::text[]) x on conflict do nothing", [eu.id, ids])
     return NextResponse.json({ ok: true, guardados: ids.length })
   } catch (e) { return erro(e) }

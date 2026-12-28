@@ -19,6 +19,10 @@
 - O funil segue botões e não ficheiros: página de venda, pagamento, upsell, downsell e obrigado.
 - Escrever "digistore" ou "lovable" na pesquisa abre o filtro certo.
 
+**Facebook e Instagram**
+- A Meta aprovou a conta: a recolha automática traz agora também anúncios do Facebook e do Instagram vistos na Europa e no Reino Unido, com os países e as idades de quem os viu.
+- A Meta não envia a imagem do anúncio por esta porta. O cartão mostra a do site do anunciante e diz que é essa; a do anúncio abre em "Ver original".
+
 **Páginas**
 - Redes em primeiro lugar no Top, no Relatório e em Mesma oferta, com as quatro à vista no telemóvel.
 - Mesma oferta com prévia, países, tempo no ar e por onde cobra. Alertas com os últimos anúncios.

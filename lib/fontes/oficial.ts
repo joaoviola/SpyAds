@@ -10,7 +10,13 @@ import type { Novo } from "../ads"
 import type { Pedido } from "./mundial"
 
 const G = "https://graph.facebook.com/v26.0"
-const CAMPOS = "id,page_id,page_name,ad_creative_bodies,ad_creative_link_titles,ad_creative_link_captions,ad_delivery_start_time,ad_delivery_stop_time,publisher_platforms,eu_total_reach,impressions,spend,currency"
+const CAMPOS = "id,page_id,page_name,ad_creative_bodies,ad_creative_link_titles,ad_creative_link_captions,ad_delivery_start_time,ad_delivery_stop_time,publisher_platforms,eu_total_reach,impressions,spend,currency,age_country_gender_reach_breakdown,target_gender"
+/** Onde e por quem foi visto, somando as idades de cada país. Só vem para a Europa e o Reino Unido. */
+function quem(a: any): { em: string; paises: [string, number][]; idades: [string, number, number][]; publico: string } {
+  const ps = new Map<string, number>(), id = new Map<string, [number, number]>()
+  for (const c of a.age_country_gender_reach_breakdown ?? []) for (const g of c.age_gender_breakdowns ?? []) { const m = Number(g.male) || 0, f = Number(g.female) || 0; ps.set(String(c.country), (ps.get(String(c.country)) ?? 0) + m + f + (Number(g.unknown) || 0)); const x = id.get(g.age_range) ?? [0, 0]; id.set(g.age_range, [x[0] + f, x[1] + m]) }
+  return { em: new Date().toISOString().slice(0, 10), paises: [...ps].filter((x) => /^[A-Z]{2}$/.test(x[0])).sort((x, y) => y[1] - x[1]).slice(0, 40), idades: [...id].filter((x) => /^\d/.test(x[0])).sort((x, y) => x[0].localeCompare(y[0])).map(([k, [f, m]]) => [k, f, m]), publico: /^women/i.test(a.target_gender ?? "") ? "mulheres" : /^men/i.test(a.target_gender ?? "") ? "homens" : a.target_gender ? "homens e mulheres" : "" }
+}
 const entre = (x: any) => { const n = (y: any) => Number(y).toLocaleString("pt-PT"); return x.upper_bound ? `${n(x.lower_bound)} a ${n(x.upper_bound)}` : `${n(x.lower_bound)} ou mais` }
 const prova = async (t: string) => { const s = await segredo("meta_secret"); return s ? { appsecret_proof: createHmac("sha256", s).update(t).digest("hex") } : ({} as Record<string, string>) }
 const irMeta = insistir("meta", { tempo: 25_000 }), irTikTok = insistir("tiktok"), irFicha = insistir("tiktok-ficha", { tempo: 10_000, prazo: 14_000, tentativas: 2 })
@@ -19,7 +25,7 @@ async function graph(caminho: string, p: Record<string, string>, token?: string)
   const r = await irMeta(`${G}/${caminho}?${new URLSearchParams(p)}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, signal: AbortSignal.timeout(30_000), cache: "no-store" }).catch(() => null), j: any = await r?.json().catch(() => null)
   if (!r || !j) throw new Aviso("O Facebook e o Instagram não responderam agora.", 504)
   // Se a Meta não aceitar os campos de impressões e gasto, pede-se o mesmo sem eles.
-  if (j.error?.code === 100 && p.fields?.includes(",impressions,")) return graph(caminho, { ...p, fields: p.fields.replace(",impressions,spend,currency", "") }, token)
+  if ([1, 100].includes(j.error?.code) && p.fields?.includes(",impressions,")) return graph(caminho, { ...p, fields: p.fields.replace(",impressions,spend,currency,age_country_gender_reach_breakdown,target_gender", "") }, token)
   if (j.error) { const c = j.error.code; if (c === 10 || j.error.error_subcode === 2332002) { await q("update segredos set info = info || jsonb_build_object('espera', now()) where nome = 'meta'"); throw new Aviso("O Facebook e o Instagram ainda esperam que o dono confirme a identidade em facebook.com/ID e aceite as condições da Biblioteca de Anúncios.", ESPERA_META, `Meta ${c}`) } throw new Aviso(c === 190 ? "O acesso da Meta expirou ou está errado. Crie outro em Ligações." : c === 613 || c === 4 ? "A Meta pediu uma pausa: muitas pesquisas seguidas. Espere uns minutos." : "A Meta não aceitou o pedido agora.", 502, `Meta ${c}: ${String(j.error.message ?? "").slice(0, 120)}`) }
   return j
 }
@@ -37,7 +43,7 @@ export async function metaOficial(p: Pedido) {
   if (p.pagina_id) s.search_page_ids = JSON.stringify([p.pagina_id]); if (p.plataforma) s.publisher_platforms = JSON.stringify([p.plataforma.toUpperCase()]); if (p.formato === "video" || p.formato === "imagem") s.media_type = p.formato === "video" ? "VIDEO" : "IMAGE"; if (p.desde) s.ad_delivery_date_min = p.desde; if (p.seguinte) s.after = p.seguinte
   const j = await graph("ads_archive", s, t); if (!Array.isArray(j.data)) throw new Aviso("A Meta respondeu de uma forma que não percebi. Nada foi apagado.", 502); const hoje = new Date().toISOString().slice(0, 10)
   // O endereço que a Meta devolve para ver o anúncio traz o acesso lá dentro: nunca o guardamos.
-  const ads: Novo[] = (j.data ?? []).map((a: any) => { const fim = a.ad_delivery_stop_time?.slice(0, 10), ativo = !fim || fim >= hoje; return { id: String(a.id), rede: "meta", anunciante_id: String(a.page_id ?? ""), anunciante: a.page_name ?? "", texto: a.ad_creative_bodies?.[0], titulo: a.ad_creative_link_titles?.[0], legenda: a.ad_creative_link_captions?.[0], plataformas: a.publisher_platforms ?? [], paises: p.pais ? [p.pais] : [], inicio: a.ad_delivery_start_time, fim: ativo ? null : fim, ativo, alcance: a.eu_total_reach, formato: p.formato, origem: "oficial", medidas: { ...(a.impressions?.lower_bound ? { impressoes: entre(a.impressions) } : {}), ...(a.spend?.lower_bound ? { gasto: `${entre(a.spend)} ${a.currency ?? ""}`.trim() } : {}) } } })
+  const ads: Novo[] = (j.data ?? []).map((a: any) => { const fim = a.ad_delivery_stop_time?.slice(0, 10), ativo = !fim || fim >= hoje; return { id: String(a.id), rede: "meta", anunciante_id: String(a.page_id ?? ""), anunciante: a.page_name ?? "", texto: a.ad_creative_bodies?.[0], titulo: a.ad_creative_link_titles?.[0], legenda: a.ad_creative_link_captions?.[0], plataformas: a.publisher_platforms ?? [], paises: [...new Set([...(p.pais ? [p.pais] : []), ...quem(a).paises.map((x) => x[0])])], inicio: a.ad_delivery_start_time, fim: ativo ? null : fim, ativo, alcance: a.eu_total_reach, formato: p.formato, origem: "oficial", medidas: { ...(quem(a).paises.length ? quem(a) : {}), ...(a.impressions?.lower_bound ? { impressoes: entre(a.impressions) } : {}), ...(a.spend?.lower_bound ? { gasto: `${entre(a.spend)} ${a.currency ?? ""}`.trim() } : {}) } } })
   return { ads, total: null, seguinte: (j.paging?.next ? j.paging.cursors?.after : null) as string | null }
 }
 let tk: { t: string; ate: number; de: string } | null = null

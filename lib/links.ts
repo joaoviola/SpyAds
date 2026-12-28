@@ -60,6 +60,8 @@ export function clicaveis(h: string, u: string): [string, string][] {
   return [...r].slice(0, 60)
 }
 const casaDe = (u: string) => { const d = dominioDe(u); return PLATAFORMAS.find((p) => p.dominios.some((c) => !c.includes("/") && (d === c || d.endsWith("." + c)))) }
+/** A imagem com que a própria página se apresenta quando é partilhada. */
+const imagemDe = (h: string, u: string) => { const t = h.slice(0, 200_000).match(/<meta\b[^<>]{0,1200}>/gi)?.find((x) => /(?:property|name)=["'](?:og:image(?::secure_url)?|twitter:image)["']/i.test(x)), c = t && /content=["']([^"']{5,1000})/i.exec(t)?.[1]; try { return c ? new URL(c.replace(/&amp;/g, "&"), u).href : "" } catch { return "" } }
 export function lerPagina(h: string, u: string, servidor = "") {
   const d = dominioDe(u), tem = (r: RegExp) => r.test(h) || r.test(servidor)
   const T: [string, boolean][] = [["Shopify", tem(/cdn\.shopify\.com|shopify/i)], ["WooCommerce", tem(/woocommerce/i)], ["WordPress", tem(/wp-content|wp-includes/i)], ["Elementor", tem(/elementor/i)], ["Lovable", d.endsWith("lovable.app") || tem(/lovable-uploads|gptengineer/i)], ["Vercel", d.endsWith("vercel.app") || /vercel/i.test(servidor)], ["Next.js", tem(/__NEXT_DATA__|\/_next\/static/)], ["Netlify", d.endsWith("netlify.app") || /netlify/i.test(servidor)], ["Wix", tem(/static\.wixstatic\.com/i)], ["Webflow", tem(/data-wf-page|webflow\.js/i)], ["Framer", tem(/framerusercontent/i)], ["GreatPages", tem(/greatpages/i)], ["Atomicat", tem(/atomicat/i)], ["ClickFunnels", tem(/clickfunnels/i)], ["Systeme", tem(/systeme\.io/i)], ["InLead", tem(/inlead/i)], ["Typeform", tem(/typeform\.com/i)], ["Cloudflare", /cloudflare/i.test(servidor)]]
@@ -69,7 +71,7 @@ export function lerPagina(h: string, u: string, servidor = "") {
   // Endereços das casas de pagamento e de quiz que aparecem no código, mesmo dentro de um botão feito por programa.
   const reto = h.replace(/\\\//g, "/"), casas = PLATAFORMAS.filter((p) => p.dominios.some((c) => new RegExp(`(?:https?:)?//(?:[a-z0-9-]+\\.)*${c.replace(/\./g, "\\.")}(?=[/"'?\\\\]|$)`, "i").test(reto))).map((p) => p.id)
   return {
-    casas, dentro, titulo: (/<title[^>]*>([^<]{1,300})/i.exec(h)?.[1] ?? "").trim(), tecnologia: T.filter((x) => x[1]).map((x) => x[0]), pagamento: P.filter((x) => x[1].test(h)).map((x) => x[0]),
+    imagem: imagemDe(h, u), casas, dentro, titulo: (/<title[^>]*>([^<]{1,300})/i.exec(h)?.[1] ?? "").trim(), tecnologia: T.filter((x) => x[1]).map((x) => x[0]), pagamento: P.filter((x) => x[1].test(h)).map((x) => x[0]),
     pixels: [...uns(h, /fbq\(\s*['"]init['"]\s*,\s*['"](\d{8,20})/g).map((x) => `Meta ${x}`), ...uns(h, /ttq\.load\(\s*['"]([A-Z0-9]{10,30})/g).map((x) => `TikTok ${x}`), ...uns(h, /\b(GTM-[A-Z0-9]{4,10})\b/g), ...uns(h, /['"=](G-[A-Z0-9]{8,12})\b/g), ...uns(h, /['"=](AW-\d{8,12})\b/g)],
     precos: uns(limpo, /((?:R\$|US\$|\$|€|£|Kz|MT|AOA)\s?\d[\d.,]{0,12}|\d[\d.,]{1,12}\s?(?:Kz|MT|€|AOA|MZN))/gi).slice(0, 6), palavras: limpo.split(" ").length,
     saidas: botoes.map((x) => x[0]).filter((x) => dominioDe(x) !== d && !SOCIAIS.test(dominioDe(x))).slice(0, 25), botoes, carrinho: /<form[^>]+action=["'][^"']*\/cart\/add/i.test(h) || /add-to-cart|single_add_to_cart/i.test(h),
@@ -117,7 +119,7 @@ export function tipoDe(u: string, p?: { precos: string[]; pagamento: string[] })
   return p && (p.precos.length || p.pagamento.length) ? "venda" : "pagina"
 }
 export interface Passo { url: string; dominio: string; titulo: string; estado: number; tipo: Tipo; precos: string[]; nivel: number; casas?: string[]; botao?: string }
-export interface Destino { fim: string; dominio: string; titulo: string; estado: number; tipo: Tipo; versoes: string[]; entradas: string[]; passos: Inspecao["passos"]; sinais: string[]; tecnologia: string[]; pagamento: string[]; precos: string[]; pixels: string[]; funil: Passo[]; mapa: string[]; disfarce: { url: string; titulo: string } | null; verificado?: boolean; casas?: string[]; erro?: string }
+export interface Destino { fim: string; dominio: string; titulo: string; estado: number; tipo: Tipo; versoes: string[]; entradas: string[]; passos: Inspecao["passos"]; sinais: string[]; tecnologia: string[]; pagamento: string[]; precos: string[]; pixels: string[]; imagem?: string; funil: Passo[]; mapa: string[]; disfarce: { url: string; titulo: string } | null; verificado?: boolean; casas?: string[]; erro?: string }
 /** A página que se mostra a quem verifica e a que se mostra aos clientes são a mesma? */
 export const diferentes = (a: Inspecao, b: Inspecao) => dominioDe(a.fim) !== dominioDe(b.fim) || (semMarcas(a.fim) !== semMarcas(b.fim) && a.titulo !== b.titulo) || (a.titulo !== b.titulo && Math.abs(a.palavras - b.palavras) > Math.max(80, b.palavras * 0.5))
 /** Ofertas que o site tem mas que só se veem depois de comprar: upsell, downsell, outras páginas de venda. O resto do mapa do site não interessa a ninguém. */
@@ -157,7 +159,7 @@ export async function percurso(versoes: { id: string; links: string[]; link: str
     try {
       const [t, b] = await Promise.allSettled([guardada(x.u, false, true), guardada(x.u)]); if (t.status === "rejected" && b.status === "rejected") throw t.reason
       const robo = b.status === "fulfilled" ? b.value : null, cliente = t.status === "fulfilled" ? t.value : robo!, r = cliente.estado >= 400 && robo && robo.estado < 400 ? robo : cliente, k = semMarcas(r.fim), outra = robo && r === cliente && robo.estado < 400 && diferentes(robo, r) ? { url: robo.fim, titulo: robo.titulo } : null
-      const d: Destino = destinos.get(k) ?? { fim: r.fim, dominio: r.dominio, titulo: r.titulo, estado: r.estado, tipo: tipoDe(r.fim, r), versoes: [], entradas: [], passos: r.passos, sinais: r.sinais, tecnologia: r.tecnologia, pagamento: r.pagamento, precos: r.precos, pixels: r.pixels, funil: [], mapa: [], disfarce: outra, verificado: !!robo && t.status === "fulfilled" && robo.estado < 400 && t.value.estado < 400, casas: r.casas ?? [] }
+      const d: Destino = destinos.get(k) ?? { fim: r.fim, dominio: r.dominio, titulo: r.titulo, estado: r.estado, tipo: tipoDe(r.fim, r), versoes: [], entradas: [], passos: r.passos, sinais: r.sinais, tecnologia: r.tecnologia, pagamento: r.pagamento, precos: r.precos, pixels: r.pixels, imagem: r.imagem, funil: [], mapa: [], disfarce: outra, verificado: !!robo && t.status === "fulfilled" && robo.estado < 400 && t.value.estado < 400, casas: r.casas ?? [] }
       d.versoes.push(...x.ids); d.entradas.push(x.u); destinos.set(k, d); lidas.set(k, r)
     } catch (e) { destinos.set(semMarcas(x.u), { fim: x.u, dominio: dominioDe(x.u), titulo: "", estado: 0, tipo: "pagina", versoes: [...x.ids], entradas: [x.u], passos: [], sinais: [], tecnologia: [], pagamento: [], precos: [], pixels: [], funil: [], mapa: [], disfarce: null, erro: (e as Error).message }) }
   }))
