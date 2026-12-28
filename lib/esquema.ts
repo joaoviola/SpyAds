@@ -1,5 +1,5 @@
 import { GUARDIAO_SQL } from "./guardiao/esquema"
-export const VERSAO = "14"
+export const VERSAO = "15"
 /** Pode correr-se quantas vezes for preciso. */
 export const SQL = `
 create table if not exists definicoes (nome text primary key, valor jsonb not null);
@@ -41,6 +41,7 @@ alter table ads add column if not exists capa_pagina boolean not null default fa
 -- As capas tiradas dos sites voltam a ser vistas com a regra nova.
 update ads set thumb = null, capa_pagina = false where capa_pagina;
 alter table ads add column if not exists peca_em timestamptz;
+update ads set peca_em = null where peca_em is not null and jsonb_array_length(media) = 0;
 alter table ads add column if not exists variacoes int not null default 0;
 alter table ads add column if not exists criativos int not null default 0;
 alter table ads add column if not exists textos int not null default 0;
