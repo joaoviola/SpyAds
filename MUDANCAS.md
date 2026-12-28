@@ -7,7 +7,7 @@
 - Procura em todos os textos do anúncio que a Meta publica, e não só no primeiro. Na Meta, pergunta primeiro pela frase exata e segue as páginas de resultados.
 - Uma pesquisa nova já não herda filtros esquecidos da anterior.
 - Colar o link de uma página do Facebook, do Instagram ou da Biblioteca de Anúncios abre a página com os números todos, e dá para a seguir.
-- Explorar abre em Facebook e Instagram, com o que passa em Angola. Os anúncios sem imagem nem vídeo ficam de lado enquanto se preparam.
+- Um só separador "Todos" (Facebook e Instagram juntos) em todas as páginas; o TikTok fica à parte. Explorar abre no mundo todo, com o que passa em Angola à frente. Os anúncios sem imagem nem vídeo ficam de lado enquanto se preparam.
 - Nenhuma plataforma de venda vem escolhida. As que estão a zero dizem "procurar": o clique procura todos os endereços dessa casa e segue os funis.
 
 **Avisos**
