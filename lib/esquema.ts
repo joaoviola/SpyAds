@@ -1,5 +1,5 @@
 import { GUARDIAO_SQL } from "./guardiao/esquema"
-export const VERSAO = "10"
+export const VERSAO = "11"
 /** Pode correr-se quantas vezes for preciso. */
 export const SQL = `
 create table if not exists definicoes (nome text primary key, valor jsonb not null);
