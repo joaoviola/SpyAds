@@ -9,7 +9,9 @@ const u = (x: unknown) => (typeof x === "string" ? x.trim().slice(0, 200) : ""),
 /** O que uma lista mostra quando não se escolhe nada: tudo o que está no ar, de todo o mundo, sem repetidos. Todas as páginas usam isto, para os números baterem certo. */
 export async function filtroLista(p: Procura): Promise<Filtro> {
   const dentro = !!(p.anunciante || p.vigia), f = await lerFiltro({ ...p, regiao: p.regiao ?? "todas", estado: p.estado ?? (p.link ? "todos" : "ativos") })
-  const r: Filtro = { ...f, estado: f.estado === "todos" ? "" : f.estado, unicos: !dentro && !p.link && !p.multi && !p.pixel, semBloqueados: !dentro && !p.link, comPeca: !dentro && !p.link && !p.pixel && !p.guardados && p.sem !== "1" }
+  const r: Filtro = { ...f, estado: f.estado === "todos" ? "" : f.estado, unicos: !dentro && !p.link && !p.multi && !p.pixel, semBloqueados: !dentro && !p.link, comPeca: !dentro && !p.link && !p.pixel && !p.guardados && p.sem !== "1" && !(f.q || f.dominio || f.plataforma) }
+  // Numa pesquisa mostra-se tudo o que há: primeiro os que já têm imagem, e os outros vão-na recebendo no ecrã.
+  if (f.q || f.dominio || f.plataforma) r.comPrimeiro = true
   if (r.q) r.modo = ["exata", "todas", "ampla"].includes(u(p.modo)) ? (u(p.modo) as Modo) : await modoDe(r); return r
 }
 export async function lerFiltro(p: Procura): Promise<Filtro> {

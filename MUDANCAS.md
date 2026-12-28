@@ -2,7 +2,11 @@
 
 ## 28 de dezembro de 2026, à tarde
 
-- As imagens e os vídeos da Meta leem-se primeiro do código da página do anúncio, que é rápido. O navegador fica só para os que não o trazem. O Diagnóstico mostra quantos de cada.
+- Corrigido: pesquisar em "Todo o mundo" pedia à Meta "ALL", que devolve uma lista vazia sem avisar. Agora pedem-se os países pelo nome. "Curso de marketing" passou de 0 para 332 anúncios.
+- Um site procura-se também pelo nome da marca (kikoloonline.com, "kikolo online"), porque a Meta quase nunca encontra pelo endereço.
+- Numa pesquisa aparecem todos os resultados: primeiro os que têm imagem, e os outros recebem-na no ecrã. Antes dizia "Nada com estes filtros" com dezenas à espera.
+- Preparam-se até 120 imagens por hora, em vez de 12.
+- Os nomes compridos já não saem do cartão nem tapam o menu.
 - Explorar e o Painel abrem com vencedores que vendem alguma coisa, em português, inglês e espanhol primeiro.
 - Procurar uma casa de venda usa só o endereço quando o nome é também palavra comum ("temu" quer dizer "há tempo" em polaco). Os anúncios que entraram por esse engano saíram.
 - "Parecidos" já não conta palavras que estão em todo o lado, como "online" ou "curso": sem nada parecido, diz zero.

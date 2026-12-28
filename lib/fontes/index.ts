@@ -7,6 +7,7 @@ import { acaso, resumo } from "../cofre"
 import { gravar, ler, q } from "../db"
 import { Aviso, ESPERA_META } from "../aviso"
 import { PLATAFORMAS, dominioDe, mencoes } from "../classificar"
+import { marcaDoSite } from "../texto"
 import { ALUGADAS, chaveOferta } from "../oferta"
 import { CENTRO, PADRAO, TIKTOK_OFICIAL, UE, nomePais, paisesDe } from "../regioes"
 import { metaMundial, tiktokMundial, topTikTok, type Pedido } from "./mundial"
@@ -81,7 +82,12 @@ export async function aoVivo(f: { q?: string; dominio?: string; rede?: string; r
       if (!q1) continue
       // Uma casa de pagamento tem vários endereços: procuram-se todos, e ainda ofertas do género que lá se vende, para seguir o funil.
       if (casaVenda && !f.q && !f.dominio && !f.link) { const g = casaVenda.grupo, t = PALAVRAS_VENDA[g], n = await ler<number>("roda_casa", 0); await gravar("roda_casa", n + 1); for (const d of casaVenda.dominios.filter((x) => !/^(cdn|js)\.|cdn/.test(x)).slice(0, 3)) tarefas.push(uma("meta", { ...base, ...so, q: `"${d}"`, pais, paginas: 2, prazo: 14_000 }, mais)); if (!COMUM.has(casaVenda.id)) tarefas.push(uma("meta", { ...base, ...so, q: `"${casaVenda.nome}"`, pais }, mais)); tarefas.push(uma("meta", { ...base, ...so, q: t[n % t.length], pais: pais || (g === "br" ? "BR" : "US") }, mais)) }
-      else tarefas.push(naMeta({ ...base, ...so, q: q1, pais }, mais))
+      else {
+        tarefas.push(naMeta({ ...base, ...so, q: q1, pais }, mais))
+        // Um site procura-se também pelo nome da marca; depois fica quem leva mesmo a esse site.
+        const alvo = f.dominio || (casa && !ALUGADAS.test(casa) ? casa : /^(www\.)?[a-z0-9-]+(\.[a-z]{2,}){1,2}$/i.test(termo) ? termo : ""), marca = alvo && !mencoes(alvo).sitios.length ? marcaDoSite(alvo) : ""
+        if (marca) tarefas.push(uma("meta", { ...base, ...so, q: `"${marca}"`, pais, paginas: 2, prazo: 14_000 }, mais))
+      }
     }
   }
   if (f.rede === "tiktok" || (!f.rede && (L.tiktok || (f.link && L.mundial)))) {

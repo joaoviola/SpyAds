@@ -7,7 +7,7 @@ import { algumaFrase, frase, palavrasDoTexto, plano } from "../lib/texto"
 import { mencoes } from "../lib/classificar"
 import { deAvisos, eAltura } from "../lib/avisos"
 import { posicao } from "../lib/posicao"
-import { lerPeca } from "../lib/peca-leve"
+import { marcaDoSite } from "../lib/texto"
 import vm from "node:vm"
 import { publico, abrirPagina, lerPagina } from "../lib/links"
 import { classificar, ligacao } from "../lib/classificar"
@@ -42,8 +42,4 @@ test("quando avisar", () => { const b = { horas: 6, hora: 8, fuso: "Africa/Luand
 test("avisos só para os serviços dos navegadores", () => { for (const u of ["https://fcm.googleapis.com/fcm/send/abc", "https://updates.push.services.mozilla.com/wpush/v2/x", "https://web.push.apple.com/x", "https://wns2-par02p.notify.windows.com/w/?t=1"]) assert.ok(deAvisos(u), u); for (const u of ["http://fcm.googleapis.com/x", "https://fcm.googleapis.com.mau.com/x", "https://169.254.169.254/", "https://fcm.googleapis.com:8080/x", "https://a@fcm.googleapis.com/x", "https://localhost/x"]) assert.ok(!deAvisos(u), u) })
 test("registos sem chaves", () => { for (const [a, b] of [["GET https://graph.facebook.com/x?access_token=EAABsegredo123&id=1", "EAABsegredo123"], ["Authorization: Bearer clt.abcdef123456", "clt.abcdef123456"], ["postgres://u:senha123@host/db", "senha123"], ['{"client_secret":"abc123def456"}', "abc123def456"]]) assert.ok(!semChaves(a).includes(b), a); assert.equal(semChaves("A Meta não respondeu"), "A Meta não respondeu") })
 
-test("a peça lê-se do código da página da Meta", () => {
-  const j = JSON.stringify({ snapshot: { page_profile_picture_url: "https://scontent.fbcdn.net/p.jpg?a=1&b=2", link_url: "https://loja.co.ao/x", images: [{ original_image_url: "https://scontent.fbcdn.net/1.jpg", resized_image_url: "https://scontent.fbcdn.net/1p.jpg" }], videos: [{ video_hd_url: "https://video.fbcdn.net/v.mp4", video_sd_url: "https://video.fbcdn.net/s.mp4", video_preview_image_url: "https://scontent.fbcdn.net/c.jpg" }] } }).replace(/\//g, "\\/")
-  for (const h of [`<script>${j}</script>`, `<script>x(${JSON.stringify(j)})</script>`]) { const p = lerPeca(h)!; assert.deepEqual(p.videos, [{ url: "https://video.fbcdn.net/v.mp4", capa: "https://scontent.fbcdn.net/c.jpg" }]); assert.deepEqual(p.imagens, ["https://scontent.fbcdn.net/1.jpg"]); assert.equal(p.foto, "https://scontent.fbcdn.net/p.jpg?a=1&b=2"); assert.deepEqual(p.links, ["https://loja.co.ao/x"]) }
-  assert.equal(lerPeca("<title>Entrar no Facebook</title>"), null)
-})
+test("de um site tiram-se as palavras da marca", () => { assert.equal(marcaDoSite("www.kikoloonline.com"), "kikolo online"); assert.equal(marcaDoSite("lojadamaria.co.ao"), "loja damaria"); assert.equal(marcaDoSite("minha-marca.com.br"), "minha marca"); assert.equal(marcaDoSite("fb.me"), "") })

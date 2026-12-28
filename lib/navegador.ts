@@ -53,7 +53,7 @@ export async function fotografar(html: string, w = 1280, h = 900): Promise<Buffe
   const b = await abrir().catch(() => null); if (!b) return null; const prazo = setTimeout(() => b.close().catch(() => {}), 30_000)
   try { const pg = await b.newPage(); await pg.setJavaScriptEnabled(false); await pg.setViewport({ width: w, height: h }); await pg.setRequestInterception(true); pg.on("request", (r) => void (/^(data:|about:)/.test(r.url()) ? r.continue() : r.abort()).catch(() => {})); await pg.setContent(html, { waitUntil: "load", timeout: 15_000 }).catch(() => {}); return Buffer.from(await pg.screenshot({ type: "jpeg", quality: 75 })) } catch { return null } finally { clearTimeout(prazo); await b.close().catch(() => {}) }
 }
-interface PecaVista { foto: string; videos: { url: string; capa: string }[]; imagens: string[]; links: string[]; cta: string; texto: string }
+export interface PecaVista { foto: string; videos: { url: string; capa: string }[]; imagens: string[]; links: string[]; cta: string; texto: string }
 /** Abre a página que a API da Meta dá para cada anúncio, tal como uma pessoa a veria, e lê o vídeo ou as imagens que lá aparecem. Um só navegador para todos; não entra em contas nem passa por cima de nada: se a página pedir sessão, fica sem peça. */
 export async function verPecas(l: { id: string; url: string }[], tempo = 40_000, ao: (id: string, p: PecaVista | null) => Promise<void>) {
   const b = await abrir(process.env.CHROME_META === "preso" ? PRESO : SO_META).catch((e) => { console.error("navegador", semChaves((e as Error).message)); return null }); if (!b) { for (const x of l) await ao(x.id, null); return }

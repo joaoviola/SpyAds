@@ -47,13 +47,12 @@ export async function ligarMeta(app: string, chave: string, token: string) {
 }
 export async function metaOficial(p: Pedido) {
   const t = await segredo("meta"); if (!t) throw new Aviso("Falta ligar a conta da Meta. Está em Ligações.", 412)
-  const paises = p.pais ? [p.pais] : ["ALL"];
+  // "ALL" devolve uma lista vazia sem erro nenhum: os países dizem-se sempre pelo nome.
+  const paises = p.pais ? [p.pais] : [...UE, ...LONGE]
   const s: Record<string, string> = { ad_reached_countries: JSON.stringify(paises), ad_active_status: p.estado === "parados" ? "INACTIVE" : p.estado === "todos" ? "ALL" : "ACTIVE", ad_type: "ALL", fields: CAMPOS, limit: "250", ...(await prova(t)) }
   if (p.q) { const exata = /^".*"$/.test(p.q); s.search_terms = p.q.replace(/"/g, "").slice(0, 100); if (exata) s.search_type = "KEYWORD_EXACT_PHRASE" }
   if (p.pagina_id) s.search_page_ids = JSON.stringify([p.pagina_id]); if (p.plataforma) s.publisher_platforms = JSON.stringify([p.plataforma.toUpperCase()]); if (p.formato === "video" || p.formato === "imagem") s.media_type = p.formato === "video" ? "VIDEO" : "IMAGE"; if (p.desde) s.ad_delivery_date_min = p.desde; if (p.seguinte) s.after = p.seguinte
   let j: any; try { j = await graph("ads_archive", s, t) } catch (e) { if (p.pais || !(e instanceof Aviso) || !/^Meta (1|100):/.test(e.tecnico)) throw e; s.ad_reached_countries = JSON.stringify(UE); j = await graph("ads_archive", s, t) }
-  // "ALL" responde muitas vezes com uma lista vazia, sem erro nenhum. Nesse caso perguntam-se os países pelo nome: primeiro o mundo, e se a Meta não aceitar a lista, a Europa.
-  if (!p.pais && !p.seguinte && Array.isArray(j.data) && !j.data.length) for (const l of [[...UE, ...LONGE], UE]) { const m = await graph("ads_archive", { ...s, ad_reached_countries: JSON.stringify(l) }, t).catch(() => null); if (m?.data?.length) { s.ad_reached_countries = JSON.stringify(l); j = m; break } }
   if (!Array.isArray(j.data)) throw new Aviso("A Meta respondeu de uma forma que não percebi. Nada foi apagado.", 502); const hoje = new Date().toISOString().slice(0, 10)
   // Páginas seguintes, enquanto houver tempo. Se uma falhar, fica o que chegou, marcado como parcial, com o sítio onde continuar.
   const comeco = Date.now(), todos: any[] = [...j.data]; let segue: string | null = j.paging?.next ? j.paging.cursors?.after ?? null : null, parcial = ""
