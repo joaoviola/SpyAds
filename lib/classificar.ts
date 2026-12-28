@@ -33,7 +33,7 @@ export function classificar(a: { texto: string; titulo: string; cta: string; dom
   if (APP.test(t)) return "app"
   return "outro"
 }
-export function nivel(p: number) { return p >= 65 ? { id: "vencedor", nome: "Vencedor" } : p >= 45 ? { id: "promissor", nome: "Promissor" } : { id: "teste", nome: "Em teste" } }
+export { nivel } from "./classes"
 export function dominioDe(u: string) { try { return new URL(/^https?:/i.test(u) ? u : `https://${u}`).hostname.replace(/^www\./, "").toLowerCase() } catch { return "" } }
 /** Só guardamos ligações web verdadeiras. */
 export function ligacao(u: unknown): string { try { let x = new URL(String(u)); if (/(^|\.)l\.(facebook|instagram)\.com$/.test(x.hostname)) x = new URL(x.searchParams.get("u") ?? ""); if (!/^https?:$/.test(x.protocol)) return ""; x.searchParams.delete("fbclid"); return x.toString().slice(0, 1500) } catch { return "" } }

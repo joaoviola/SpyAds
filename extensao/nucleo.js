@@ -13,13 +13,9 @@
   function ligacao(h) { try { let u = new URL(h, 'https://www.facebook.com'); if (/^l\.(facebook|instagram)\.com$/.test(u.hostname)) u = new URL(u.searchParams.get('u')); if (!/^https?:$/.test(u.protocol)) return ''; u.searchParams.delete('fbclid'); return u.toString() } catch { return '' } }
   const hoje = () => { const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) }
   const diasDe = (a) => (a.inicio ? Math.max(0, Math.round(((a.ativo || !a.fim ? hoje() : Date.parse(a.fim)) - Date.parse(a.inicio)) / 864e5)) : 0)
-  /** A mesma conta do site (função forca, em lib/esquema.ts), sem a posição na lista, que aqui não se sabe. */
-  function forca(a) {
-    const r = Math.round, t = Math.max(0, a.total || 0)
-    if (a.nota) return a.nota
-    return Math.min(!a.ativo ? 44 : diasDe(a) < 14 || ((a.versoes || 1) < 3 && t < 10 && (a.alcance || 0) < 1e5) ? 64 : 100, (a.ativo ? 10 : 0) + Math.min(45, r(45 * Math.log(1 + diasDe(a)) / Math.log(91))) + Math.min(25, r(8 * Math.log(Math.max(1, a.versoes || 1)) / Math.LN2)) + Math.min(15, r(6 * Math.log10(1 + t))) + Math.min(5, (a.nredes || (a.plataformas || []).length) * 2) + Math.min(10, r(2 * Math.log10(1 + Math.max(0, a.alcance || 0)))))
-  }
-  const nivel = (p) => (p >= 65 ? 'vencedor' : p >= 45 ? 'promissor' : 'teste')
+  /** As seis classificações do site (lib/classes.ts), só pelos dias no ar. Zero: a fonte não diz desde quando corre. */
+  const CLASSES = [['teste', 'Em teste', 14], ['observacao', 'Em observação', 29], ['promissor', 'Promissor', 44], ['validado', 'Validado', 89], ['vencedor', 'Vencedor', 179], ['altamente', 'Altamente vencedor', Infinity]]
+  const classe = (a) => (a.inicio ? CLASSES.findIndex((c) => diasDe(a) <= c[2]) + 1 : 0), nome = (n) => (CLASSES[n - 1] || ['sem', 'Duração desconhecida'])[1], nivel = (n) => (CLASSES[n - 1] || ['sem'])[0]
   // A Meta deixa, dentro da página, os dados dos primeiros anúncios. O resto lê-se do ecrã.
   function escondidos(doc) {
     const r = new Map(), un = (s) => { try { return JSON.parse('"' + s + '"') } catch { return '' } }
@@ -76,6 +72,6 @@
     const x = extra.get(id); if (!x) throw new Error('por ler'); const bom = (u) => (/^https:\/\//.test(u) ? u : ''), c = x.ctr, media = bom(x.video) ? [{ tipo: 'video', url: x.video, ...(bom(x.capa) ? { capa: x.capa } : {}) }] : bom(x.capa) ? [{ tipo: 'imagem', url: x.capa }] : []
     return { id, rede: 'tiktok', anunciante: x.marca || 'Marca não indicada', anunciante_id: x.marca ? `n:${x.marca}`.slice(0, 60) : '', perfil: '', texto: '', titulo: x.titulo, cta: '', legenda: '', link: '', links: [], plataformas: ['tiktok'], nredes: 1, paises: /^[A-Z]{2}$/.test(x.pais) ? [x.pais] : [], inicio: null, fim: null, ativo: true, versoes: 1, alcance: null, media, formato: 'video', total: null, nota: c == null ? 46 : c <= 0.1 ? 78 : c <= 0.2 ? 68 : c <= 0.5 ? 56 : 46, top: { ctr: c, gostos: x.gostos, orcamento: x.orcamento, objetivo: x.objetivo, setor: '' } }
   }
-  const csv = (l) => { const c = (x) => { const s = String(x ?? '').replace(/\r?\n/g, ' '); return `"${(/^[=+\-@\t]/.test(s) ? "'" + s : s).replace(/"/g, '""')}"` }; return '\ufeff' + [['Força', 'Anunciante', 'Anúncios da página', 'Dias', 'Início', 'Ativo', 'Versões', 'Ligação', 'Todas as ligações', 'Título', 'Texto', 'Biblioteca'], ...l.map((a) => [forca(a), a.anunciante, a.total, diasDe(a), a.inicio, a.ativo ? 'sim' : 'não', a.versoes, a.link, a.links.join(' '), a.titulo, a.texto, a.rede === 'meta' ? `https://www.facebook.com/ads/library/?id=${a.id}` : `https://library.tiktok.com/ads/detail/?ad_id=${a.id}`])].map((x) => x.map(c).join(';')).join('\r\n') }
-  g.Farejo = { datas, numero, ligacao, forca, nivel, diasDe, escondidos, cartoesMeta, lerMeta, resultados, cartoesTikTok, lerTikTok, cartoesCentro, lerCentro, csv }
+  const csv = (l) => { const c = (x) => { const s = String(x ?? '').replace(/\r?\n/g, ' '); return `"${(/^[=+\-@\t]/.test(s) ? "'" + s : s).replace(/"/g, '""')}"` }; return '\ufeff' + [['Classificação', 'Anunciante', 'Anúncios da página', 'Dias', 'Início', 'Ativo', 'Versões', 'Ligação', 'Todas as ligações', 'Título', 'Texto', 'Biblioteca'], ...l.map((a) => [nome(classe(a)), a.anunciante, a.total, diasDe(a), a.inicio, a.ativo ? 'sim' : 'não', a.versoes, a.link, a.links.join(' '), a.titulo, a.texto, a.rede === 'meta' ? `https://www.facebook.com/ads/library/?id=${a.id}` : `https://library.tiktok.com/ads/detail/?ad_id=${a.id}`])].map((x) => x.map(c).join(';')).join('\r\n') }
+  g.Farejo = { datas, numero, ligacao, classe, nome, nivel, diasDe, escondidos, cartoesMeta, lerMeta, resultados, cartoesTikTok, lerTikTok, cartoesCentro, lerCentro, csv }
 })(globalThis)

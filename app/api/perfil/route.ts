@@ -15,4 +15,4 @@ export const POST = rota(z.object({ t: z.string().trim().min(2, "Escreva o nome 
   const m = new Map<string, PaginaFb>(); for (const x of fora) m.set(x.id, { ...x, vistos: aqui.find((y) => y.id === x.id)?.vistos ?? 0 }); for (const x of aqui) if (!m.has(x.id)) m.set(x.id, { id: x.id, nome: x.nome, vistos: x.vistos, gostos: null, tipo: "", alias: "", instagram: "" })
   const l = [...m.values()], iguais = l.filter((x) => [x.alias, x.instagram, x.nome].some((y) => y && so(y) === so(t)))
   return { fonte: L.mundial, certo: iguais.length === 1 ? iguais[0].id : null, paginas: l }
-})
+}, { pode: "pesquisar" })

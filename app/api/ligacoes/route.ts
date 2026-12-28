@@ -22,7 +22,7 @@ export const POST = rota(z.object({ acao: z.enum(["guardar", "testar", "apagar",
   }
   if (d.fonte === "deploy") return { mensagem: "Guardado." }
   if (d.fonte === "ia") { await perguntar("Responde só: ok", [{ type: "text", text: "Teste" }], 10); return { mensagem: "A IA respondeu." } }
-  const r = d.fonte === "mundial" ? await metaMundial({ q: "entrega", pais: "AO" }) : d.fonte === "meta" ? await metaOficial({ q: "curso", pais: "PT" }) : await tiktokOficial({ q: "coffee" }); if (d.fonte !== "tiktok") await juntar(r.ads)
+  const r = await (d.fonte === "mundial" ? metaMundial({ q: "entrega", pais: "AO" }) : d.fonte === "meta" ? metaOficial({ q: "curso", pais: "PT" }) : tiktokOficial({ q: "coffee", paginas: 1 })).catch((e) => { throw e instanceof Aviso && e.tecnico && e.status !== 428 ? new Aviso(e.tecnico, e.status) : e }); if (d.fonte === "meta") await q("update segredos set info = info - 'espera' where nome = 'meta'"); if (d.fonte !== "tiktok") await juntar(r.ads)
   if (d.fonte === "tiktok") return { mensagem: `Funciona. O TikTok respondeu com ${r.ads.length} anúncios. Abra o Painel: a biblioteca enche-se sozinha.` }
   return { mensagem: `Funciona. Trouxe ${r.ads.length} anúncios${d.fonte === "mundial" ? " de Angola" : ""}.` }
 }, { dono: true })

@@ -1,3 +1,4 @@
+import { exigir } from "@/lib/usar"
 import { NextResponse } from "next/server"
 import { corpo, erro, mesmaCasa } from "@/lib/api"
 import { parecidos } from "@/lib/ads"
@@ -12,7 +13,7 @@ export const maxDuration = 60
 /** A imagem não fica guardada: tira-se a impressão digital, compara-se e esquece-se. */
 export async function POST(req: Request) {
   try {
-    if (!mesmaCasa(req)) throw new Aviso("Pedido recusado.", 403); const eu = await quemE(req); if (!eu) throw new Aviso("A sessão terminou. Entre outra vez.", 401)
+    if (!mesmaCasa(req)) throw new Aviso("Pedido recusado.", 403); const eu = await quemE(req); if (!eu) throw new Aviso("A sessão terminou. Entre outra vez.", 401); exigir(eu, "pesquisar")
     return await quem.run(eu, async () => {
     const b = await corpo(req, 4_000_000), t = await tratar(b), iguais = await parecidos(t.hash, 14)
     let produto = "", termos: string[] = [], aviso = ""

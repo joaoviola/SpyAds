@@ -39,19 +39,40 @@ export function abrirBruto(u: string, o: { max?: number; ua?: string; aceita?: s
 const RASTREIO = /(^|\.)(voluum|voluumtrk\d*|redtrack|binom|keitaro|bemob|bemobtrk|clickmagick|clkmg|clickflare|thrivetracker|trackdesk|landingtrack|rdtk|funnelflux|maxconv|kowboykit|cloakit|trafficarmor|hoax|justcloakit|adspect|palladium|im-?klo|cloaking)\b/i
 const CURTOS = /^(bit\.ly|tinyurl\.com|cutt\.ly|t\.co|rebrand\.ly|is\.gd|shorturl\.at|encurtador\.com\.br|tiny\.cc|ow\.ly|bl\.ink|goo\.su|lnkd\.in)$/i
 const uns = (h: string, r: RegExp) => [...new Set([...h.matchAll(r)].map((m) => m[1]).filter(Boolean))].slice(0, 8)
+/** Peças do próprio site: letras, código, imagens, medidores. Um cliente nunca passa por aqui, por isso nunca entram num funil. */
+export const INFRA = /(^|\.)(cdnjs|jsdelivr|unpkg|cdn|cdn\d+|static|assets|fonts|js|img|images|media|analytics|stats|api|gateway)\.|(^|\.)(gstatic|googleapis|googletagmanager|google-analytics|googlesyndication|doubleclick|cloudflare|cloudflareinsights|cloudfront|fontawesome|bootstrapcdn|jquery|schema|w3|hotjar|clarity|sentry|shopifycdn|shopifycloud|akamaihd|akamaized|fastly|recaptcha|gravatar|wp|wordpress|elementor|typekit|ytimg|ggpht|fbcdn|jotform|cookiebot|onetrust|cookieyes|trustpilot|claude|anthropic|openai|github|githubusercontent|npmjs|gitlab)\.(com|net|org|io|ai|ms|cloud|dev|me)$/i
+const PECA = /\.(css|m?js|map|json|xml|txt|rss|atom|png|jpe?g|webp|avif|gif|svg|ico|pdf|zip|rar|mp4|webm|m3u8|mp3|woff2?|ttf|otf|eot)$/i
+/** Páginas da casa que não vendem: legais, ajuda, conta, blogue. */
+const LATERAL = /(^|[/_-])(pol[ií]tica|privacidade|privacy|policy|policies|terms?|termos?|terminos|condi[cç]|cookies?|legal|aviso|disclaimer|imprint|impressum|gdpr|lgpd|contacto?|contato|contact|about|sobre|quem-somos|faq|ajuda|help|suporte|support|login|entrar|signin|sign-in|signup|account|conta|minha-conta|my-account|blog|news|noticias|careers?|jobs|press|sitemap|mapa-do-site|feed|tag|tags|category|categoria|author|wp-(admin|content|includes|json|login)|cdn-cgi|assets?|static|search|wishlist|track|tracking|returns?|devolu|refund|reembolso|shipping|envios?|affiliate|afiliados?)([/_.-]|$)/i
+/** Um sítio por onde um cliente podia mesmo passar. */
+export function pisavel(u: string) { try { const x = new URL(u); return /^https?:$/.test(x.protocol) && !INFRA.test(x.hostname) && !PECA.test(x.pathname) && !LATERAL.test(decodeURIComponent(x.pathname)) } catch { return false } }
+const CHAMA = /\b(compr(ar?|e|o)|quero|garant(ir|a)|adquir|pe[çc]a|pedir|encomend|assin(ar|e)|inscrev|matricul|participar|aproveit|continu(ar|e)|avan[çc]ar|come[çc]ar|come[çc]e|sim|resgatar|desbloque|acess(ar|o)|baixar|obter|ver oferta|falar|buy|order|shop now|get (it|started|yours|instant|access)|add to cart|claim|start|continue|next|yes|join|enroll|subscribe|unlock|try|book now|comprar ahora|lo quiero|empezar|pedido|acheter|commander|kaufen|bestellen|jetzt|acquista|ordina|koop|bestel|kup|zam[oó]w)/i
+/** Os botões e as ligações em que se pode carregar, com o que dizem. Nada do que está na cabeça da página conta. */
+/** Tira os blocos de código e de estilo a andar sempre para a frente: uma página feita para encravar a leitura não consegue. */
+export function semBlocos(h: string, nomes = ["script", "style", "noscript"]) { const b = h.toLowerCase(); let s = "", i = 0; for (;;) { let k = -1, n = ""; for (let j = b.indexOf("<", i); j >= 0; j = b.indexOf("<", j + 1)) { const x = nomes.find((y) => b.startsWith(y, j + 1) && /[\s>/]/.test(b[j + 1 + y.length] ?? ">")); if (x) { k = j; n = x; break } } if (k < 0) return s + h.slice(i); s += h.slice(i, k) + " "; const f = b.indexOf(`</${n}`, k); if (f < 0) return s; const g = b.indexOf(">", f); if (g < 0) return s; i = g + 1 } }
+export function clicaveis(h: string, u: string): [string, string][] {
+  const r = new Map<string, string>(), junta = (l: string, t: string) => { try { const x = new URL(l.replace(/&amp;/g, "&").trim(), u); x.hash = ""; if (!pisavel(x.href) || semMarcas(x.href) === semMarcas(u)) return; const v = t.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim().slice(0, 80); if (!r.get(x.href)) r.set(x.href, v) } catch { /* endereço estragado */ } }
+  const b = semBlocos(h, ["head"]), sem = semBlocos(b)
+  for (const m of sem.matchAll(/<a\b[^<>]{0,2000}?\bhref\s*=\s*["']([^"'#][^"']{0,900})["'][^<>]{0,2000}>([\s\S]{0,600}?)<\/a>/gi)) junta(m[1], m[2] || (/(?:aria-label|title)=["']([^"']+)/i.exec(m[0])?.[1] ?? ""))
+  for (const m of sem.matchAll(/<(button|div|span|input)\b([^<>]{0,1500}?(?:data-(?:href|url|link|checkout)|onclick)\s*=\s*(["'])([\s\S]{1,600}?)\3[^<>]{0,1500})>([^<]{0,80})/gi)) { const x = /https?:\/\/[^"'\s)]+/.exec(m[4])?.[0]; if (x) junta(x, m[5] || "botão") }
+  // Botões feitos por programa: só contam se o endereço for de uma casa de pagamento, de uma conversa ou de um quiz.
+  for (const m of h.matchAll(/https?:(?:\\?\/){2}[^"'\s<>\\)]+(?:\\\/[^"'\s<>\\)]+)*/g)) { const x = m[0].replace(/\\\//g, "/"); if (["pagamento", "conversa", "quiz"].includes(tipoDe(x)) && (casaDe(x) || FALA.test(dominioDe(x)))) junta(x, "") }
+  return [...r].slice(0, 60)
+}
+const casaDe = (u: string) => { const d = dominioDe(u); return PLATAFORMAS.find((p) => p.dominios.some((c) => !c.includes("/") && (d === c || d.endsWith("." + c)))) }
 export function lerPagina(h: string, u: string, servidor = "") {
   const d = dominioDe(u), tem = (r: RegExp) => r.test(h) || r.test(servidor)
   const T: [string, boolean][] = [["Shopify", tem(/cdn\.shopify\.com|shopify/i)], ["WooCommerce", tem(/woocommerce/i)], ["WordPress", tem(/wp-content|wp-includes/i)], ["Elementor", tem(/elementor/i)], ["Lovable", d.endsWith("lovable.app") || tem(/lovable-uploads|gptengineer/i)], ["Vercel", d.endsWith("vercel.app") || /vercel/i.test(servidor)], ["Next.js", tem(/__NEXT_DATA__|\/_next\/static/)], ["Netlify", d.endsWith("netlify.app") || /netlify/i.test(servidor)], ["Wix", tem(/static\.wixstatic\.com/i)], ["Webflow", tem(/data-wf-page|webflow\.js/i)], ["Framer", tem(/framerusercontent/i)], ["GreatPages", tem(/greatpages/i)], ["Atomicat", tem(/atomicat/i)], ["ClickFunnels", tem(/clickfunnels/i)], ["Systeme", tem(/systeme\.io/i)], ["InLead", tem(/inlead/i)], ["Typeform", tem(/typeform\.com/i)], ["Cloudflare", /cloudflare/i.test(servidor)]]
   const P: [string, RegExp][] = [["Hotmart", /pay\.hotmart\.com|hotmart\.com\/product/i], ["Kiwify", /(pay|checkout)\.kiwify\.com/i], ["Eduzz", /(sun|chk)\.eduzz\.com/i], ["Monetizze", /monetizze\.com\.br/i], ["Braip", /ev\.braip\.com/i], ["Ticto", /(checkout|payment)\.ticto/i], ["Cakto", /pay\.cakto/i], ["Kirvano", /pay\.kirvano/i], ["PerfectPay", /go\.perfectpay/i], ["Yampi", /yampi\.com/i], ["CartPanda", /cartpanda/i], ["ClickBank", /clickbank\.net/i], ["Gumroad", /gumroad\.com/i], ["Stripe", /(buy|checkout|js)\.stripe\.com/i], ["PayPal", /paypal\.com/i], ["Mercado Pago", /mercadopago/i], ["WhatsApp", /wa\.me\/|api\.whatsapp\.com/i], ["Pagamento na entrega", /pagamento na entrega|cash on delivery|contra ?reembolso|pago contra entrega/i]]
-  const limpo = h.replace(/<(script|style|noscript)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ")
-  const dentro = [...new Set([...h.matchAll(/href=["']([^"'#]{1,400})/gi)].flatMap((m) => { try { const x = new URL(m[1].replace(/&amp;/g, "&"), u); x.hash = ""; return dominioDe(x.href) === d && /^https?:$/.test(x.protocol) && !/\.(css|js|png|jpe?g|webp|svg|ico|pdf|zip|mp4|woff2?|xml|json)$/i.test(x.pathname) && x.pathname !== new URL(u).pathname ? [x.href] : [] } catch { return [] } }))].slice(0, 40)
+  const limpo = semBlocos(h).replace(/<[^<>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ")
+  const botoes = clicaveis(h, u), dentro = botoes.map((x) => x[0]).filter((x) => dominioDe(x) === d).slice(0, 40)
   // Endereços das casas de pagamento e de quiz que aparecem no código, mesmo dentro de um botão feito por programa.
-  const casas = PLATAFORMAS.filter((p) => p.dominios.some((c) => new RegExp(`(?:https?:)?//(?:[a-z0-9-]+\\.)*${c.replace(/\./g, "\\.")}(?=[/"'?\\\\]|$)`, "i").test(h))).map((p) => p.id)
+  const reto = h.replace(/\\\//g, "/"), casas = PLATAFORMAS.filter((p) => p.dominios.some((c) => new RegExp(`(?:https?:)?//(?:[a-z0-9-]+\\.)*${c.replace(/\./g, "\\.")}(?=[/"'?\\\\]|$)`, "i").test(reto))).map((p) => p.id)
   return {
     casas, dentro, titulo: (/<title[^>]*>([^<]{1,300})/i.exec(h)?.[1] ?? "").trim(), tecnologia: T.filter((x) => x[1]).map((x) => x[0]), pagamento: P.filter((x) => x[1].test(h)).map((x) => x[0]),
     pixels: [...uns(h, /fbq\(\s*['"]init['"]\s*,\s*['"](\d{8,20})/g).map((x) => `Meta ${x}`), ...uns(h, /ttq\.load\(\s*['"]([A-Z0-9]{10,30})/g).map((x) => `TikTok ${x}`), ...uns(h, /\b(GTM-[A-Z0-9]{4,10})\b/g), ...uns(h, /['"=](G-[A-Z0-9]{8,12})\b/g), ...uns(h, /['"=](AW-\d{8,12})\b/g)],
     precos: uns(limpo, /((?:R\$|US\$|\$|€|£|Kz|MT|AOA)\s?\d[\d.,]{0,12}|\d[\d.,]{1,12}\s?(?:Kz|MT|€|AOA|MZN))/gi).slice(0, 6), palavras: limpo.split(" ").length,
-    saidas: [...new Set([...h.matchAll(/href=["'](https?:\/\/[^"'#]{4,500})/gi)].map((m) => m[1].replace(/&amp;/g, "&")).filter((l) => dominioDe(l) !== d))].filter((l) => !/(fonts\.|gstatic|googleapis|schema\.org|w3\.org|cdn\.)/.test(l)).slice(0, 25),
+    saidas: botoes.map((x) => x[0]).filter((x) => dominioDe(x) !== d && !SOCIAIS.test(dominioDe(x))).slice(0, 25), botoes, carrinho: /<form[^>]+action=["'][^"']*\/cart\/add/i.test(h) || /add-to-cart|single_add_to_cart/i.test(h),
   }
 }
 export type Inspecao = Awaited<ReturnType<typeof inspecionar>>
@@ -83,29 +104,48 @@ export async function guardada(u: string, novo = false, tel = false): Promise<In
   const r = await inspecionar(u, tel); await q("insert into inspecoes (url, dados) values ($1, $2) on conflict (url) do update set dados = excluded.dados, em = now()", [k, JSON.stringify(r).replace(/\\u0000/g, "")]); return r
 }
 const SOCIAIS = /(^|\.)(facebook|instagram|tiktok|youtube|youtu|twitter|x|linkedin|pinterest|threads|google|apple|whatsapp\.com\/legal)\.(com|be|net)$/
-const PAGA = /(checkout|pay\.|\/pay|carrinho|cart|comprar|buy|order|encomend|hotmart|kiwify|eduzz|monetizze|braip|ticto|cakto|kirvano|perfectpay|stripe|paypal|clickbank|gumroad)/i
-const FALA = /(wa\.me|whatsapp\.com|t\.me|m\.me)/i, LOJAS = /(play\.google|apps\.apple)/i, EXTRA = /(upsell|downsell|\/oto|oferta-especial|order-?bump|especial)/i, FIMF = /(obrigad|thank|gracias|sucesso|success|confirm)/i, QUIZ = /(quiz|inlead|typeform|avaliac|diagnostic)/i
-export type Tipo = "conversa" | "app" | "extra" | "fim" | "quiz" | "pagamento" | "venda" | "pagina"
-export const TIPOS: Record<Tipo, string> = { conversa: "Conversa", app: "Loja de aplicativos", extra: "Oferta extra", fim: "Página de obrigado", quiz: "Quiz", pagamento: "Pagamento", venda: "Página de venda", pagina: "Outra página" }
-export function tipoDe(u: string, p?: { precos: string[]; pagamento: string[] }): Tipo { return FALA.test(u) ? "conversa" : LOJAS.test(u) ? "app" : EXTRA.test(u) ? "extra" : FIMF.test(u) ? "fim" : QUIZ.test(u) ? "quiz" : PAGA.test(u) ? "pagamento" : p && (p.precos.length || p.pagamento.length) ? "venda" : "pagina" }
-export interface Passo { url: string; dominio: string; titulo: string; estado: number; tipo: Tipo; precos: string[]; nivel: number; casas?: string[] }
+const FALA = /(^|\.|\/\/)(wa\.me|whatsapp\.com|t\.me|m\.me)(\/|$)/i, LOJAS = /(play\.google\.com\/store|apps\.apple\.com)/i
+/** Palavras no caminho do endereço, inteiras: "cart" não é "cartoon", nem "order" é "border". */
+const no = (l: string) => new RegExp(`(^|[/_.-])(${l})([/_.?=&\\d-]|$)`, "i")
+const PAGA = no("checkout|pay|payment|pagamento|pagar|carrinho|carrito|cart|comprar|compra|buy|order|encomendar?|pedido|finalizar"), SOBE = no("upsell|up-sell|oto|one-time-offer|oferta-unica|order-?bump|leve-tambem"), DESCE = no("downsell|down-sell|ultima-chance|last-chance"), EXTRA = no("oferta-especial|especial|exclusiv[ao]|bonus"), FIMF = no("obrigad[oa]|thank-?you|thanks|gracias|sucesso|success|confirmacao|confirmation"), QUIZ = no("quiz|avaliacao|diagnostico|questionario|teste|survey"), VENDA = no("oferta|oferta-?\\w+|offer|promo|promocao|vsl|presell|pre-sell|advertorial|lp|landing|especial|produto|produtos|product|products|p")
+export type Tipo = "upsell" | "downsell" | "conversa" | "app" | "extra" | "fim" | "quiz" | "pagamento" | "venda" | "pagina"
+export const TIPOS: Record<Tipo, string> = { conversa: "Conversa", app: "Loja de aplicativos", upsell: "Upsell", downsell: "Downsell", extra: "Oferta extra", fim: "Página de obrigado", quiz: "Quiz", pagamento: "Pagamento", venda: "Página de venda", pagina: "Outra página" }
+export function tipoDe(u: string, p?: { precos: string[]; pagamento: string[] }): Tipo {
+  let c = ""; try { c = new URL(u).pathname } catch { /* fica vazio */ } const g = casaDe(u)
+  if (FALA.test(u)) return "conversa"; if (LOJAS.test(u)) return "app"; if (DESCE.test(c)) return "downsell"; if (SOBE.test(c)) return "upsell"; if (FIMF.test(c)) return "fim"; if (EXTRA.test(c)) return "extra"
+  if (QUIZ.test(c) || g?.grupo === "quiz") return "quiz"; if (PAGA.test(c) || (g && ["br", "gringa"].includes(g.grupo)) || /^(pay|checkout|pagar|secure|seguro|buy)\./i.test(dominioDe(u))) return "pagamento"
+  return p && (p.precos.length || p.pagamento.length) ? "venda" : "pagina"
+}
+export interface Passo { url: string; dominio: string; titulo: string; estado: number; tipo: Tipo; precos: string[]; nivel: number; casas?: string[]; botao?: string }
 export interface Destino { fim: string; dominio: string; titulo: string; estado: number; tipo: Tipo; versoes: string[]; entradas: string[]; passos: Inspecao["passos"]; sinais: string[]; tecnologia: string[]; pagamento: string[]; precos: string[]; pixels: string[]; funil: Passo[]; mapa: string[]; disfarce: { url: string; titulo: string } | null; verificado?: boolean; casas?: string[]; erro?: string }
 /** A página que se mostra a quem verifica e a que se mostra aos clientes são a mesma? */
 export const diferentes = (a: Inspecao, b: Inspecao) => dominioDe(a.fim) !== dominioDe(b.fim) || (semMarcas(a.fim) !== semMarcas(b.fim) && a.titulo !== b.titulo) || (a.titulo !== b.titulo && Math.abs(a.palavras - b.palavras) > Math.max(80, b.palavras * 0.5))
-/** Páginas que o próprio site publica no mapa para os motores de busca. */
+/** Ofertas que o site tem mas que só se veem depois de comprar: upsell, downsell, outras páginas de venda. O resto do mapa do site não interessa a ninguém. */
 async function mapaDe(u: string): Promise<string[]> {
   const o = new URL(u).origin, le = async (x: string) => { const v = await abrirPagina(x, 700_000).catch(() => null); return v?.estado === 200 && /<(urlset|sitemapindex)/i.test(v.html) ? [...v.html.matchAll(/<loc>\s*([^<\s]+)/gi)].map((m) => m[1].replace(/&amp;/g, "&")) : [] }
-  let l = await le(`${o}/sitemap.xml`); const outro = l.find((x) => /\.xml(\?|$)/.test(x)); if (outro && dominioDe(outro) === dominioDe(o)) l = [...l.filter((x) => !/\.xml(\?|$)/.test(x)), ...(await le(outro))]
-  return [...new Set(l.filter((x) => dominioDe(x) === dominioDe(o) && semMarcas(x) !== semMarcas(u)))].slice(0, 40)
+  let l = await le(`${o}/sitemap.xml`); const outro = l.find((x) => /page[^/]*\.xml(\?|$)/i.test(x)) ?? l.find((x) => /\.xml(\?|$)/.test(x)); if (outro && dominioDe(outro) === dominioDe(o)) l = [...l.filter((x) => !/\.xml(\?|$)/.test(x)), ...(await le(outro))]
+  const loja = l.filter((x) => /\/products?\//.test(x)).length > 6, boa = (x: string) => { const t = tipoDe(x), c = new URL(x).pathname; return ["upsell", "downsell", "extra", "pagamento", "quiz", "fim"].includes(t) || (!loja && VENDA.test(c)) }
+  return [...new Set(l.filter((x) => pisavel(x) && dominioDe(x) === dominioDe(o) && semMarcas(x) !== semMarcas(u) && boa(x)))].slice(0, 15)
 }
-/** O funil a partir da página da oferta: os botões de compra, as conversas, os quizzes e as ofertas extra, até dois passos. */
+/** O funil como um cliente o percorre: carrega-se nos botões de compra, nas conversas e nos quizzes, e em cada página nova volta-se a procurar o botão seguinte, até quatro passos. */
 async function funilDe(ini: Inspecao, max = 8): Promise<Passo[]> {
-  const feitos = new Set([semMarcas(ini.fim)]), r: Passo[] = [], peso = (u: string) => ["pagamento", "extra", "quiz", "conversa", "app", "fim"].indexOf(tipoDe(u)), escolhe = (x: Inspecao) => [...x.saidas.filter((s) => peso(s) >= 0 || !SOCIAIS.test(dominioDe(s))), ...(x.dentro ?? []).filter((s) => peso(s) >= 0)].sort((a, b) => ((peso(a) + 9) % 9) - ((peso(b) + 9) % 9)).slice(0, 6)
-  let fila = escolhe(ini); for (let n = 1; n <= 2 && fila.length; n++) {
-    const vez = fila.filter((u) => { const k = semMarcas(u); if (feitos.has(k)) return false; feitos.add(k); return true }).slice(0, max - r.length); fila = []
-    await Promise.all(vez.map(async (u) => { try { if (FALA.test(u)) { r.push({ url: u, dominio: dominioDe(u), titulo: "", estado: 200, tipo: "conversa", precos: [], nivel: n }); return } const p = await guardada(u, false, true), k = semMarcas(p.fim); if (k !== semMarcas(u) && feitos.has(k)) return; feitos.add(k); r.push({ url: p.fim, dominio: p.dominio, titulo: p.titulo, estado: p.estado, tipo: tipoDe(p.fim, p), precos: p.precos.slice(0, 3), nivel: n, casas: p.casas ?? [] }); if (n < 2) fila.push(...escolhe(p)) } catch { r.push({ url: u, dominio: dominioDe(u), titulo: "", estado: 0, tipo: tipoDe(u), precos: [], nivel: n }) } }))
+  const feitos = new Set([semMarcas(ini.fim)]), r: Passo[] = [], ORD: Tipo[] = ["quiz", "pagamento", "upsell", "downsell", "extra", "conversa", "app", "fim"]
+  const escolhe = (x: Inspecao): [string, string][] => { const b = x.botoes ?? [], nota = ([u, t]: [string, string]) => { const i = ORD.indexOf(tipoDe(u)); return i >= 0 ? i - (CHAMA.test(t) ? 0.5 : 0) : CHAMA.test(t) && dominioDe(u) === x.dominio ? 8 : CHAMA.test(t) && !SOCIAIS.test(dominioDe(u)) ? 9 : 99 }, vistos = new Set<string>(); return b.map((y) => [nota(y), y] as const).filter((y) => y[0] < 99).sort((p, q) => p[0] - q[0]).map((y) => y[1]).filter(([u]) => { const k = semMarcas(u); return vistos.has(k) ? false : !!vistos.add(k) }).slice(0, 5) }
+  let fila = escolhe(ini); for (let n = 1; n <= 4 && fila.length && r.length < max; n++) {
+    const vez = fila.filter(([u]) => { const k = semMarcas(u); if (feitos.has(k)) return false; feitos.add(k); return true }).slice(0, max - r.length); fila = []
+    await Promise.all(vez.map(async ([u, t]) => {
+      const certo = tipoDe(u) !== "pagina", base = { url: u, dominio: dominioDe(u), titulo: "", tipo: tipoDe(u), precos: [], nivel: n, botao: t }
+      try {
+        if (FALA.test(u)) { r.push({ ...base, estado: 200, tipo: "conversa" }); return }
+        const p = await guardada(u, false, true), k = semMarcas(p.fim); if (!pisavel(p.fim) || SOCIAIS.test(p.dominio) || (k !== semMarcas(u) && feitos.has(k))) return; feitos.add(k)
+        const tipo = tipoDe(p.fim, p); // Uma página que não vende, não cobra e não abre não é um passo do funil.
+        if (!certo && (tipo === "pagina" || p.estado >= 400)) return
+        r.push({ ...base, url: p.fim, dominio: p.dominio, titulo: p.titulo, estado: p.estado, tipo, precos: p.precos.slice(0, 3), casas: p.casas ?? [] }); if (tipo !== "fim" && tipo !== "app") fila.push(...escolhe(p))
+      } catch { if (certo) r.push({ ...base, estado: 0 }) }
+    }))
   }
-  const ordem: Tipo[] = ["quiz", "venda", "pagina", "conversa", "app", "pagamento", "extra", "fim"]; return r.sort((a, b) => a.nivel - b.nivel || ordem.indexOf(a.tipo) - ordem.indexOf(b.tipo))
+  if (ini.carrinho && !r.some((x) => x.tipo === "pagamento")) r.push({ url: `${new URL(ini.fim).origin}/cart`, dominio: ini.dominio, titulo: "Carrinho e pagamento na própria loja", estado: 200, tipo: "pagamento", precos: [], nivel: 1, casas: [] })
+  const ordem: Tipo[] = ["quiz", "venda", "pagina", "conversa", "app", "pagamento", "upsell", "downsell", "extra", "fim"]; return r.sort((a, b) => a.nivel - b.nivel || ordem.indexOf(a.tipo) - ordem.indexOf(b.tipo))
 }
 /** O caminho inteiro de um anúncio: as ligações de todas as versões, a página oficial de cada uma e o funil que vem depois. */
 export async function percurso(versoes: { id: string; links: string[]; link: string; dominio: string }[], fundo = true) {

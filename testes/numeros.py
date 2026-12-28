@@ -22,6 +22,6 @@ with sync_playwright() as p:
     for h,t in redes: v=total(h); ve(f"separador {t} e a lista {v}",v==N(re.sub(r"^\D+","",t)),h)
     for r in ["","?rede=tiktok"]:
         g.goto(B+"/explorar"+r); g.wait_for_timeout(400); g.click("button[aria-label='País ou região']"); g.wait_for_timeout(300); op=g.evaluate("[...document.querySelectorAll('[aria-label=\"País ou região\"] a')].map(a=>[a.getAttribute('href'),a.innerText.trim().split('\\n')])"); ve("selector com todos os países",len(op)>60,len(op))
-        for h,t in op[:22]: v=total(h); ve(f"{r} {t} e a lista {v}",v==N(t[-1]),h)
+        for h,t in op[:22]: v=total(h); ve(f"{r} {t} e a lista {v}",v==N(t[-1]) or N(t[-1])==0,h)  # Um país vazio vai logo às redes: pode passar de zero a cheio.
     b.close()
 print(ok,"certas",len(mau),"falhadas")

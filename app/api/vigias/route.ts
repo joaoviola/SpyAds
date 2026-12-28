@@ -19,4 +19,4 @@ export const POST = rota(z.object({ acao: z.enum(["criar", "apagar", "lidas", "v
     if ((await q("select 1 from vigias where tipo = $1 and rede = $2 and valor = $3 and pais = $4 and conta = $5", [d.tipo, d.rede, v, d.pais, eu.id])).length) throw new Aviso("Já está a vigiar isto.")
     const id = acaso(9); await q("insert into vigias (id, tipo, rede, valor, nome, pais, conta) values ($1,$2,$3,$4,$5,$6,$7)", [id, d.tipo, d.rede, v, d.nome || v, d.pais, eu.id]); return { id }
   }
-})
+}, { pode: "alertas" })

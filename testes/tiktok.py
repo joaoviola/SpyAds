@@ -12,7 +12,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(executable_path="/usr/bin/google-chrome",args=["--no-sandbox"]); c=b.new_context(storage_state=sys.argv[1],viewport={"width":1280,"height":900},user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"); g=c.new_page(); er=[]
     g.on("pageerror",lambda e: er.append(str(e))); g.on("console",lambda m: er.append(m.text) if m.type=="error" else None)
     g.goto(B+"/ligacoes"); sql("delete from ads where rede='tiktok'"); r=g.evaluate(J,["ligacoes",{"acao":"guardar","fonte":"tiktok","a":"boa","b":"x"}]); ve("liga",r[0]==200 and "10 an" in r[1] or "30 an" in r[1],r)
-    r=g.evaluate(J,["vivo",{"q":"zapatos","rede":"tiktok","pais":"ES"}]); ve("pesquisa",r[0]==200 and '"quantos":30' in r[1],r)
+    r=g.evaluate(J,["vivo",{"q":"zapatos","rede":"tiktok","pais":"ES"}]); ve("pesquisa",r[0]==200 and '"trazidos":50' in r[1] and "COMPLETED" in r[1],r)
     r=g.evaluate(J,["vivo",{"q":"zapatos","rede":"tiktok","pais":"BR"}]); ve("Brasil pelo Creative Center",'"quantos":20' in r[1] and r[0]==200,r); sql("delete from segredos where nome='mundial'"); r=g.evaluate(J,["vivo",{"rede":"tiktok","pais":"MX"}]); ve("sem fonte mundial, explica",r[0]==200 and "só pesquisa a Europa" in r[1],r)
     g.goto(B+"/explorar?rede=tiktok&q=zapatos"); ve("a palavra encontra-os",g.locator("article").count()==20,g.locator("article").count())
     g.wait_for_timeout(6000); ve("capas à vista",g.locator("article img").count()>=3,g.locator("article img").count()); ve("capas guardadas",int(sql("select count(*) from ads where rede='tiktok' and thumb is not null"))>=3)

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Farejo: anúncios vencedores",
   "short_name": "Farejo",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "description": "Marca os anúncios vencedores na Biblioteca da Meta e do TikTok e guarda-os na sua conta. Precisa de conta.",
   "permissions": [
     "storage",

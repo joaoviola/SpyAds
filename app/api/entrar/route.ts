@@ -10,7 +10,7 @@ let falsa = ""
 export const POST = rota(z.object({ email: z.string().trim().toLowerCase().min(1, "Escreva o seu e-mail.").max(200), senha: z.string().min(1, "Escreva a palavra-passe.").max(200), codigo: z.string().max(10).default("") }), async (d, req) => {
   const quem = NUVEM ? endereco(req.headers) || "?" : "local", chave = `entrar:${resumo(`${quem}|${d.email}`)}`
   await travar(chave, 8, 15); await travar(`entrar:${resumo(quem)}`, 40, 15); await travar(`conta:${resumo(d.email)}`, 60, 15)
-  const u = (await q("select id, senha, totp, papel, ativa from contas where email = $1", [d.email]))[0]
+  const u = (await q("select id, senha, totp, papel, ativa and eliminada is null as ativa from contas where email = $1", [d.email]))[0]
   // A mesma demora e a mesma resposta, exista a conta ou não.
   const certa = await senhaCerta(d.senha, u?.senha || (falsa ||= await cifrarSenha("nada")))
   if (!u?.senha || !certa) { await guardian.report(req, "entrada", 5, u?.id ?? "").catch(() => {}); throw new Aviso("E-mail ou palavra-passe errados.", 401) }

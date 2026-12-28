@@ -1,11 +1,16 @@
 import { GUARDIAO_SQL } from "./guardiao/esquema"
-export const VERSAO = "9"
+export const VERSAO = "10"
 /** Pode correr-se quantas vezes for preciso. */
 export const SQL = `
 create table if not exists definicoes (nome text primary key, valor jsonb not null);
 create table if not exists segredos (nome text primary key, valor text not null, info jsonb not null default '{}', em timestamptz not null default now());
 create table if not exists contas (id text primary key, nome text not null, email text not null unique, senha text not null default '', totp text, papel text not null default 'membro' check (papel in ('dono','membro')), ativa boolean not null default true, em timestamptz not null default now(), visto timestamptz);
 create unique index if not exists contas_um_dono on contas (papel) where papel = 'dono';
+alter table contas add column if not exists permissoes text[] not null default '{pesquisar,funil,modelar,baixar,alertas,relatorio,partilhar,extensao}';
+alter table contas add column if not exists limites jsonb not null default '{}';
+alter table contas add column if not exists eliminada timestamptz;
+-- Quem fez o quê às contas. Não guarda palavras-passe nem ligações de convite.
+create table if not exists atividade (id bigint generated always as identity primary key, em timestamptz not null default now(), autor text not null, conta text not null, acao text not null, detalhe text not null default '');
 create table if not exists convites (chave text primary key, conta text not null references contas(id) on delete cascade, expira timestamptz not null);
 create table if not exists sessoes (chave text primary key, conta text not null references contas(id) on delete cascade, onde jsonb not null default '{}', em timestamptz not null default now(), expira timestamptz not null);
 create table if not exists tentativas (chave text primary key, n int not null default 0, ate timestamptz not null);
@@ -28,6 +33,10 @@ alter table ads add column if not exists mapeado timestamptz;
 alter table ads add column if not exists pixels text[] not null default '{}';
 create index if not exists ads_pixels on ads using gin (pixels);
 alter table ads add column if not exists tela text not null default '';
+alter table ads add column if not exists ativo_em date;
+alter table ads add column if not exists classe_max smallint not null default 0;
+alter table ads add column if not exists sites text[] not null default '{}';
+alter table ads add column if not exists feito text[] not null default '{}';
 alter table ads add column if not exists nota int not null default 0;
 alter table ads add column if not exists achado text not null default '';
 -- Capas pretas, tiradas antes de se procurar um momento com imagem: voltam a ser tiradas.
@@ -44,30 +53,28 @@ create index if not exists ads_paises on ads using gin (paises);
 create index if not exists ads_visto on ads (visto desc);
 create table if not exists anunciantes (rede text not null, id text not null, nome text not null default '', total int, em timestamptz not null default now(), primary key (rede, id));
 create table if not exists historico (ad text not null references ads(id) on delete cascade, dia date not null default current_date, ativo boolean not null, versoes int, alcance int, primary key (ad, dia));
+alter table historico add column if not exists classe smallint;
 create table if not exists pastas (id text primary key, conta text not null references contas(id) on delete cascade, nome text not null, em timestamptz not null default now());
 create table if not exists guardados (conta text not null references contas(id) on delete cascade, ad text not null references ads(id) on delete cascade, pasta text references pastas(id) on delete set null, nota text not null default '', em timestamptz not null default now(), primary key (conta, ad));
 create table if not exists vigias (id text primary key, conta text not null references contas(id) on delete cascade, tipo text not null check (tipo in ('anunciante','termo','dominio')), rede text not null default 'meta', valor text not null, nome text not null, pais text not null default 'ALL', em timestamptz not null default now(), visto timestamptz, erro text);
 create table if not exists novidades (vigia text not null references vigias(id) on delete cascade, ad text not null references ads(id) on delete cascade, em timestamptz not null default now(), lida boolean not null default false, primary key (vigia, ad));
 create table if not exists pesquisas (chave text primary key, ids text[] not null, total int, seguinte text, em timestamptz not null default now());
+alter table pesquisas add column if not exists estado text not null default 'COMPLETED';
+alter table pesquisas add column if not exists aviso text not null default '';
+-- O registo de cada recolha, para se saber o que chegou, o que faltou e porquê.
+create table if not exists recolhas (id text primary key, plataforma text not null, fonte text not null default '', pais text not null default '', parametros jsonb not null default '{}', estado text not null default 'PENDING' check (estado in ('PENDING','RUNNING','COMPLETED','PARTIAL','FAILED')), em timestamptz not null default now(), fim timestamptz, http int, pedidas int not null default 0, paginas int not null default 0, recebidos int not null default 0, processados int not null default 0, duplicados int not null default 0, rejeitados int not null default 0, guardados int not null default 0, novos int not null default 0, mostrados int, tentativas int not null default 0, erros text[] not null default '{}', conta text not null default '');
+create index if not exists recolhas_em on recolhas (em desc);
 create table if not exists gastos (dia date not null default current_date, fonte text not null, conta text not null default '', n int not null default 0, primary key (dia, fonte, conta));
 create table if not exists partilhas (chave text primary key, id text not null unique, conta text not null references contas(id) on delete cascade, ad text not null references ads(id) on delete cascade, nota text not null default '', em timestamptz not null default now(), expira timestamptz not null);
 create table if not exists inspecoes (url text primary key, dados jsonb not null, em timestamptz not null default now());
+-- Páginas lidas antes de se saber distinguir um botão de uma peça do site: voltam a ser lidas.
+delete from inspecoes where dados ? 'saidas' and not dados ? 'botoes';
+update ads set mapeado = null where mapeado is not null;
 -- Páginas capturadas e editáveis. Cada uma é só da conta que a fez.
 create table if not exists modelos (id text primary key, conta text not null references contas(id) on delete cascade, nome text not null, origem text not null default '', ad text references ads(id) on delete set null, marca text not null default '', html text not null, css text not null default '', atributos jsonb not null default '{}', inicial text not null, modelado boolean not null default false, em timestamptz not null default now(), mudado timestamptz not null default now());
 create index if not exists modelos_conta on modelos (conta, mudado desc);
 create table if not exists ficheiros (id text primary key, modelo text not null references modelos(id) on delete cascade, tipo text not null, original boolean not null default true, dados bytea not null);
 create index if not exists ficheiros_modelo on ficheiros (modelo);
--- Força do anúncio, de 0 a 100. É uma estimativa: nenhuma rede publica vendas. A extensão usa a mesma conta (extensao/nucleo.js).
-create or replace function forca(inicio date, fim date, ativo boolean, versoes int, total int, redes int, alcance int, posicao int) returns int language sql stable as $f$
-  -- Só o tempo não chega para vencedor: falta um segundo sinal (três versões, dez anúncios da página ou cem mil pessoas).
-  -- Parado nunca é vencedor. Com menos de 14 dias ainda não se provou nada.
-  select least(case when not ativo then 44 when coalesce(current_date - inicio, 0) < 14 then 64 when coalesce(versoes, 1) < 3 and coalesce(total, 0) < 10 and coalesce(alcance, 0) < 100000 then 64 else 100 end, (case when ativo then 10 else 0 end)
-    + least(45, round(45 * ln(1 + greatest(0, coalesce(case when ativo then current_date else fim end, current_date) - coalesce(inicio, current_date))) / ln(91)))
-    + least(25, round(8 * ln(greatest(1, versoes)) / ln(2)))
-    + least(15, round(6 * log(1 + greatest(0, coalesce(total, 0)))))
-    + least(5, redes * 2)
-    + least(10, round(2 * log(1 + greatest(0, coalesce(alcance, 0)))))
-    + (case when posicao <= 5 then 8 when posicao <= 15 then 5 when posicao <= 30 then 2 else 0 end))::int $f$;
-do $r$ declare t text; begin foreach t in array array['bloqueados','palavras','definicoes','segredos','contas','convites','pedidos','modelos','ficheiros','sessoes','tentativas','aparelhos','ads','anunciantes','historico','pastas','guardados','vigias','novidades','pesquisas','gastos','partilhas','inspecoes'] loop execute format('alter table %I enable row level security', t); end loop; end $r$;
+do $r$ declare t text; begin foreach t in array array['bloqueados','palavras','definicoes','segredos','contas','convites','pedidos','modelos','ficheiros','sessoes','tentativas','aparelhos','ads','anunciantes','historico','pastas','guardados','vigias','novidades','pesquisas','recolhas','atividade','gastos','partilhas','inspecoes'] loop execute format('alter table %I enable row level security', t); end loop; end $r$;
 ${GUARDIAO_SQL}
 `

@@ -27,7 +27,8 @@ async function abrir(): Promise<Base> {
   return b
 }
 const base = () => (g.farejoBase ??= abrir().catch((e) => { g.farejoBase = undefined; throw e }))
-export const q: Q = async (s, p) => (await base()).q(s, p)
+/** Duas recolhas a mexer nos mesmos anúncios podem ficar à espera uma da outra: a base corta uma delas e aqui volta-se a pedir. Cada pergunta é uma só operação, por isso repeti-la não duplica nada. */
+export const q: Q = async (s, p) => { const b = await base(); for (let n = 0; ; n++) try { return await b.q(s, p) } catch (e) { if (n >= 5 || !["40P01", "40001"].includes((e as { code?: string }).code ?? "")) throw e; await new Promise((r) => setTimeout(r, 40 * 2 ** n * (0.5 + Math.random()))) } }
 
 export async function ler<T>(nome: string, padrao: T): Promise<T> { return ((await q("select valor from definicoes where nome = $1", [nome]))[0]?.valor as T) ?? padrao }
 export const gravar = (nome: string, valor: unknown) => q("insert into definicoes values ($1, $2) on conflict (nome) do update set valor = excluded.valor", [nome, JSON.stringify(valor)])

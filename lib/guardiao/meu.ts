@@ -11,7 +11,7 @@ const criar = () => (feito ??= createGuardian({
   ip: (r) => (NUVEM ? endereco(r.headers) : "127.0.0.1"),
   place: (r) => lugar(r.headers),
   isOwner: async (r) => { const t = COOKIES.exec(r.headers.get("cookie") ?? "")?.[1]; return !!t && (await q("select 1 from sessoes s join contas c on c.id = s.conta where s.chave = $1 and s.expira > now() and c.ativa and c.papel = 'dono'", [resumo(t)])).length > 0 },
-  open: /^\/p\//, keyed: /^\/api\/(extensao|agenda)(\/|$)/, doors: /^\/(entrar|instalar|convite)(\/|$)/, secretPaths: ["p", "convite", "ligar"],
+  open: /^\/p\//, keyed: /^\/api\/(extensao|agenda|pulso)(\/|$)/, doors: /^\/(entrar|instalar|convite)(\/|$)/, secretPaths: ["p", "convite", "ligar"],
   name: "Farejo", timezone: "Africa/Luanda",
 }))
 /** Só se cria no primeiro pedido, para o site se poder construir sem chaves. */

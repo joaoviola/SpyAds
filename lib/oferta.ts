@@ -1,4 +1,4 @@
-import { dominioDe } from "./classificar"
+import { PLATAFORMAS, SITES, dominioDe } from "./classificar"
 const GRANDES = /(^|\.)(facebook|instagram|fb|messenger|threads|google|youtube|youtu|tiktok|twitter|x|linkedin|pinterest|amazon|shopee|mercadolivre|aliexpress|temu|bit|tinyurl|linktr)\.[a-z.]{2,6}$/
 const AFILIADO = /[?&](aff|affid|aff_id|affiliate|afiliado|ref|refid|a_aid|hop|tag|partner|ap|src_aff)=/i
 /** Casas que alojam páginas de muita gente: o nome da casa não diz de quem é a oferta. */
@@ -26,8 +26,11 @@ export function perfilDe(t: string): string {
   if (!c[0] || NAO.test(c[0])) return ""; const u = c[0].replace(/^@/, ""), f = /-(\d{10,25})$/.exec(u); return f ? f[1] : /^[\p{L}\w.-]{2,80}$/u.test(u) ? u : ""
 }
 /** O que a pessoa escreveu na pesquisa: uma ligação inteira, um site, ou palavras. */
-export function lerPedido(t: string): { link?: string; dominio?: string; q?: string; perfil?: string } {
+const junta = (x: string) => x.toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, ""), CASAS_NOME = new Map(PLATAFORMAS.flatMap((p) => [[p.id, p.id], [junta(p.nome), p.id], ...(p.id === "digistore24" ? [["digistore", p.id]] : [])] as [string, string][])), SITES_NOME = new Map(SITES[0].itens.map(([d, n]) => [junta(n), d]))
+export function lerPedido(t: string): { link?: string; dominio?: string; q?: string; perfil?: string; plataforma?: string } {
   const s = t.trim(); if (!s) return {}
+  // Quem escreve "digistore" ou "lovable" quer as ofertas que lá vivem, não anúncios com essa palavra escrita.
+  const casa = CASAS_NOME.get(junta(s)), sitio = SITES_NOME.get(junta(s)); if (casa) return { plataforma: casa }; if (sitio) return { dominio: sitio }
   const pf = perfilDe(s); if (pf) return { perfil: pf }
   if (/\s/.test(s) || !/^(https?:\/\/)?[\w-]+(\.[\w-]+)+([/?#:].*)?$/i.test(s)) return { q: s }
   const d = dominioDe(s), resto = s.replace(/^https?:\/\//i, "").replace(/^[^/?#]+/, "").replace(/^\/$/, "")

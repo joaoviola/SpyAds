@@ -1,6 +1,7 @@
 import { ArrowRight } from "lucide-react"
 import Link from "next/link"
 import { num } from "./anuncio"
+import { Ic } from "./icones"
 /** Cada número leva aos anúncios que o fazem. */
 export function Barras({ t, l, ir, todos }: { t: string; l: { k: string; nome: string; n: number }[]; ir: (k: string) => string; todos?: string }) {
   const m = Math.max(1, ...l.map((x) => x.n)); if (!l.length) return null
@@ -9,3 +10,5 @@ export function Barras({ t, l, ir, todos }: { t: string; l: { k: string; nome: s
 export const contar = <T,>(l: T[], f: (x: T) => string[], nome: (k: string) => string, max = 6) => [...l.flatMap(f).filter(Boolean).reduce((m, k) => m.set(k, (m.get(k) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1]).slice(0, max).map(([k, n]) => ({ k, nome: nome(k), n }))
 /** Escolha entre poucas vistas, ligada ao endereço. */
 export const Vistas = ({ l, atual, rotulo }: { l: [string, string, string][]; atual: string; rotulo: string }) => <nav aria-label={rotulo} className="sem-barra flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-xl bg-secondary p-1">{l.map(([k, t, h]) => <Link key={k} href={h} prefetch={false} scroll={false} aria-current={k === atual ? "page" : undefined} className={`flex min-h-10 shrink-0 items-center rounded-lg px-3.5 text-[15px] font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${k === atual ? "bg-card shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>{t}</Link>)}</nav>
+/** As redes vêm sempre em primeiro lugar, numa linha só delas. Os outros filtros ficam por baixo. */
+export const VistasRede = ({ l, atual, n }: { l: [string, string, string][]; atual: string; n?: Record<string, number> }) => <nav aria-label="Rede" className="grid grid-cols-4 gap-1.5 sm:flex sm:gap-2">{l.map(([k, t, h]) => <Link key={k} href={h} prefetch={false} scroll={false} aria-current={k === atual ? "page" : undefined} className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border px-1 py-2 text-[14px] font-bold sm:flex-row sm:gap-2 sm:px-4 sm:py-0 sm:text-base outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${k === atual ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:border-input"}`}><Ic n={{ facebook: "Facebook", instagram: "Instagram", tiktok: "MusicNote" }[k] ?? "Layers"} className="size-5" />{t}{n ? <span className="font-medium tabular-nums opacity-75">{num(n[k] ?? 0)}</span> : null}</Link>)}</nav>

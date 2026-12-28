@@ -1,13 +1,14 @@
 import type { Ad } from "./ads"
+import { nivel } from "./classes"
 const ANGULOS: [string, RegExp][] = [["Dor ou problema", /\b(cansad[oa]|sofr|dor(es)?|problema|dificuldade|tired|struggl|pain|harto|chega de|cansou)\b/i], ["Curiosidade", /\b(segredo|descubr|descobr|ningu[ée]m|secret|nobody|sab[ií]as|você sabia|this is why|o truque)\b/i], ["Prova social", /(\d[\d.,]*\s?(mil|k|milh)?\+?\s?(clientes|alunos|pessoas|customers|reviews|avalia)|testemunh|depoiment|5 estrelas|★|⭐)/i], ["Urgência", /\b([úu]ltim[oa]s?|s[óo] hoje|hoje|limitad[oa]|acaba|corre|today only|last chance|limited|hurry)\b/i], ["Poupança ou desconto", /(\d{1,2}\s?%|desconto|promo[çc]|oferta|gr[áa]tis|free|sale|rebaja|gratis)/i], ["Garantia e confiança", /\b(garantia|devolu|reembolso|guarantee|refund|seguro|original|certificad)\b/i], ["Pagamento na entrega", /(pagamento na entrega|pague (ao|quando) receber|no acto da entrega|cash on delivery|\bCOD\b|contra ?entrega)/i], ["Transformação", /\b(antes e depois|em \d+ (dias|semanas)|resultado|transform|before and after|in \d+ days)\b/i], ["Novidade", /\b(novo|nova|lan[çc]amento|chegou|new|nuevo|finalmente)\b/i]]
 export const gancho = (t: string) => { const l = t.replace(/\s+/g, " ").trim(); return (/^.{12,}?[.!?…:](?=\s|$)/.exec(l)?.[0] ?? l).slice(0, 180) }
 export function analisar(a: Ad) {
   const t = `${a.texto}\n${a.titulo}`, angulos = ANGULOS.filter((x) => x[1].test(t)).map((x) => x[0]), precos = [...new Set([...t.matchAll(/(?:R\$|US\$|\$|€|£|Kz)\s?\d[\d.,]*|\d[\d.,]*\s?(?:Kz|€|MT)\b/gi)].map((m) => m[0].trim()))].slice(0, 4), dicas: string[] = []
   const d = a.dias ?? 0
-  if (d >= 30 && a.ativo) dicas.push(`Está no ar há ${d} dias seguidos. Ninguém paga tanto tempo por um anúncio que perde dinheiro: estude-o primeiro.`); else if (d <= 7 && a.ativo) dicas.push("É recente. Crie um alerta e veja se ainda corre daqui a duas semanas antes de investir.")
-  if (!a.ativo) dicas.push(`Parou${a.parado != null ? ` há ${a.parado} dias` : ""}. Correu ${d} dias: ${d >= 30 ? "resultou durante um tempo, pode ter cansado o público." : "provavelmente não deu resultado."}`)
-  if (a.versoes >= 3) dicas.push(`Tem ${a.versoes} versões do mesmo criativo, sinal de que o anunciante está a aumentar o investimento.`)
-  if ((a.total ?? 0) >= 20) dicas.push(`A página corre ${a.total} anúncios ao mesmo tempo. Veja-os todos: o que se repete em vários é a oferta que resulta.`)
+  if (d >= 30 && a.ativo) dicas.push(`Está no ar há ${d} dias. O anunciante continua a apostar nele: vale a pena estudar o que promete e para onde leva.`); else if (d <= 7 && a.ativo) dicas.push("É recente. Crie um alerta e veja se ainda corre daqui a duas semanas antes de investir.")
+  if (!a.ativo) dicas.push(`Parou${a.parado != null ? ` há ${a.parado} dias` : ""}. Correu ${d} dias: ${d >= 30 ? "durou, e a rede não diz porque acabou." : "foi curto, e a rede não diz porque acabou."}`)
+  if (a.versoes >= 3) dicas.push(`Tem ${a.versoes} versões do mesmo criativo, sinal de que o anunciante está a comparar criativos.`)
+  if ((a.total ?? 0) >= 20) dicas.push(`A página corre ${a.total} anúncios ao mesmo tempo. Veja-os todos: o que se repete em vários é a oferta principal.`)
   if (!angulos.includes("Prova social")) dicas.push("Não mostra prova social. A sua versão pode ganhar aqui, com testemunhos verdadeiros.")
   if (!angulos.includes("Garantia e confiança") && ["fisico", "dropshipping"].includes(a.categoria)) dicas.push("Não fala de garantia. Em Angola e Moçambique, dizer que se paga na entrega ou que há troca tira o maior medo.")
   if (a.formato === "imagem") dicas.push("É uma imagem parada. Teste a mesma ideia em vídeo curto vertical, com o produto a ser usado nos primeiros 3 segundos.")
@@ -25,12 +26,13 @@ export function porque(a: Ad): { bom: boolean; t: string }[] {
   const d = a.dias ?? 0, n = a.total ?? 0
   const c = a.detalhes.ctr
   if (!a.inicio && a.nota > 0) return [{ bom: c != null && c <= 0.2, t: c != null ? `O TikTok põe-no nos ${Math.max(1, Math.round(c * 100))}% com mais cliques do setor.` : "O TikTok escolheu-o para a lista dos melhores anúncios." }, ...(a.detalhes.gostos ? [{ bom: a.detalhes.gostos >= 1000, t: `${a.detalhes.gostos.toLocaleString("pt-PT")} gostos.` }] : []), ...(a.detalhes.orcamento ? [{ bom: /high/i.test(a.detalhes.orcamento), t: `Investimento ${/high/i.test(a.detalhes.orcamento) ? "alto" : /medium/i.test(a.detalhes.orcamento) ? "médio" : "baixo"}, segundo o TikTok.` }] : []), { bom: false, t: "Esta lista não diz há quantos dias o anúncio corre." }]
+  // Cada sinal conta por si. Ter uma só versão não é um defeito, e ter muitas não sobe a classificação.
   return [
-    { bom: a.ativo && d >= 14, t: !a.ativo ? "Está parado. Quem está a vender não desliga." : d >= 30 ? `${d} dias seguidos no ar. Um anúncio que perde dinheiro é desligado muito antes.` : d >= 14 ? `${d} dias no ar: já passou a fase de teste.` : `Só ${d} ${d === 1 ? "dia" : "dias"} no ar. Antes dos 14 dias ainda se está a testar.` },
-    { bom: a.versoes >= 3, t: a.versoes >= 3 ? `${a.versoes} versões do mesmo criativo. Só se duplica o que resulta.` : a.versoes === 2 ? "Duas versões: ainda está a comparar." : "Uma só versão: ainda não está a escalar." },
-    { bom: n >= 10, t: n >= 10 ? `A página tem ${n.toLocaleString("pt-PT")} anúncios no ar ao mesmo tempo.` : n ? `A página tem ${n} ${n === 1 ? "anúncio" : "anúncios"} no ar: investimento pequeno.` : "Ainda não contei os anúncios desta página." },
-    { bom: a.plataformas.length >= 2, t: a.plataformas.length >= 2 ? `Corre em ${a.plataformas.length} redes.` : "Corre numa só rede." },
-    ...((a.alcance ?? 0) > 0 ? [{ bom: a.alcance! >= 100000, t: `Alcançou ${a.alcance!.toLocaleString("pt-PT")} pessoas, segundo a rede.` }] : []),
+    { bom: a.pontos >= 3, t: !a.inicio ? "A fonte não diz desde quando corre." : !a.ativo ? `Está parado. Correu ${d} ${d === 1 ? "dia" : "dias"}.` : `${d === 0 ? "Começou hoje" : `${d} ${d === 1 ? "dia" : "dias"} no ar`}. O nível ${nivel(a.pontos).nome} vai de ${nivel(a.pontos).dias}.` },
+    ...(a.versoes > 1 ? [{ bom: true, t: `${a.versoes} variações do mesmo criativo.` }] : []),
+    ...(n ? [{ bom: n >= 10, t: `A página tem ${n.toLocaleString("pt-PT")} ${n === 1 ? "anúncio" : "anúncios"} no ar.` }] : []),
+    ...(a.plataformas.length > 1 ? [{ bom: true, t: `Corre em ${a.plataformas.length} redes.` }] : []), ...(a.paises.length > 1 ? [{ bom: true, t: `Visto em ${a.paises.length} países.` }] : []),
+    ...((a.alcance ?? 0) > 0 ? [{ bom: a.alcance! >= 100000, t: `Alcançou ${a.alcance!.toLocaleString("pt-PT")} pessoas${a.rede === "tiktok" ? " ou mais" : ""}, segundo a rede.` }] : []),
   ]
 }
 

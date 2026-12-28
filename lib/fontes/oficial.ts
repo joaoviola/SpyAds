@@ -2,19 +2,25 @@ import "server-only"
 import { createHmac } from "node:crypto"
 import { guardarSegredo, segredo } from "../cofre"
 import { q } from "../db"
-import { Aviso } from "../aviso"
+import { Aviso, ESPERA_META } from "../aviso"
+import { insistir } from "./rede"
 import { TIKTOK_OFICIAL, UE } from "../regioes"
 import { datasTikTok, explicar, perguntarTikTok } from "./tiktok"
 import type { Novo } from "../ads"
 import type { Pedido } from "./mundial"
 
 const G = "https://graph.facebook.com/v26.0"
-const CAMPOS = "id,page_id,page_name,ad_creative_bodies,ad_creative_link_titles,ad_creative_link_captions,ad_delivery_start_time,ad_delivery_stop_time,publisher_platforms,eu_total_reach"
+const CAMPOS = "id,page_id,page_name,ad_creative_bodies,ad_creative_link_titles,ad_creative_link_captions,ad_delivery_start_time,ad_delivery_stop_time,publisher_platforms,eu_total_reach,impressions,spend,currency"
+const entre = (x: any) => { const n = (y: any) => Number(y).toLocaleString("pt-PT"); return x.upper_bound ? `${n(x.lower_bound)} a ${n(x.upper_bound)}` : `${n(x.lower_bound)} ou mais` }
 const prova = async (t: string) => { const s = await segredo("meta_secret"); return s ? { appsecret_proof: createHmac("sha256", s).update(t).digest("hex") } : ({} as Record<string, string>) }
-async function graph(caminho: string, p: Record<string, string>, token?: string) {
-  const r = await fetch(`${G}/${caminho}?${new URLSearchParams(p)}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, signal: AbortSignal.timeout(30_000), cache: "no-store" }).catch(() => null), j: any = await r?.json().catch(() => null)
-  if (!r || !j) throw new Aviso("A Meta não respondeu. Tente outra vez.", 504)
-  if (j.error) { const c = j.error.code; throw new Aviso(c === 190 ? "O acesso da Meta expirou ou está errado. Crie outro em Ligações." : c === 613 || c === 4 ? "A Meta pediu uma pausa: muitas pesquisas seguidas. Espere uns minutos." : c === 10 || j.error.error_subcode === 2332002 ? "A sua conta ainda não confirmou a identidade em facebook.com/ID, ou não aceitou as condições da Biblioteca de Anúncios." : "A Meta recusou o pedido. Confirme a ligação em Ligações.", 502) }
+const irMeta = insistir("meta", { tempo: 25_000 }), irTikTok = insistir("tiktok"), irFicha = insistir("tiktok-ficha", { tempo: 10_000, prazo: 14_000, tentativas: 2 })
+export { irFicha }
+async function graph(caminho: string, p: Record<string, string>, token?: string): Promise<any> {
+  const r = await irMeta(`${G}/${caminho}?${new URLSearchParams(p)}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, signal: AbortSignal.timeout(30_000), cache: "no-store" }).catch(() => null), j: any = await r?.json().catch(() => null)
+  if (!r || !j) throw new Aviso("O Facebook e o Instagram não responderam agora.", 504)
+  // Se a Meta não aceitar os campos de impressões e gasto, pede-se o mesmo sem eles.
+  if (j.error?.code === 100 && p.fields?.includes(",impressions,")) return graph(caminho, { ...p, fields: p.fields.replace(",impressions,spend,currency", "") }, token)
+  if (j.error) { const c = j.error.code; if (c === 10 || j.error.error_subcode === 2332002) { await q("update segredos set info = info || jsonb_build_object('espera', now()) where nome = 'meta'"); throw new Aviso("O Facebook e o Instagram ainda esperam que o dono confirme a identidade em facebook.com/ID e aceite as condições da Biblioteca de Anúncios.", ESPERA_META, `Meta ${c}`) } throw new Aviso(c === 190 ? "O acesso da Meta expirou ou está errado. Crie outro em Ligações." : c === 613 || c === 4 ? "A Meta pediu uma pausa: muitas pesquisas seguidas. Espere uns minutos." : "A Meta não aceitou o pedido agora.", 502, `Meta ${c}: ${String(j.error.message ?? "").slice(0, 120)}`) }
   return j
 }
 /** Troca o acesso de uma hora por um de cerca de 60 dias e guarda a data em que acaba. */
@@ -29,17 +35,17 @@ export async function metaOficial(p: Pedido) {
   const s: Record<string, string> = { ad_reached_countries: JSON.stringify(paises), ad_active_status: p.estado === "parados" ? "INACTIVE" : p.estado === "todos" ? "ALL" : "ACTIVE", ad_type: "ALL", fields: CAMPOS, limit: "50", ...(await prova(t)) }
   if (p.q) { const exata = /^".*"$/.test(p.q); s.search_terms = p.q.replace(/"/g, "").slice(0, 100); if (exata) s.search_type = "KEYWORD_EXACT_PHRASE" }
   if (p.pagina_id) s.search_page_ids = JSON.stringify([p.pagina_id]); if (p.plataforma) s.publisher_platforms = JSON.stringify([p.plataforma.toUpperCase()]); if (p.formato === "video" || p.formato === "imagem") s.media_type = p.formato === "video" ? "VIDEO" : "IMAGE"; if (p.desde) s.ad_delivery_date_min = p.desde; if (p.seguinte) s.after = p.seguinte
-  const j = await graph("ads_archive", s, t), hoje = new Date().toISOString().slice(0, 10)
+  const j = await graph("ads_archive", s, t); if (!Array.isArray(j.data)) throw new Aviso("A Meta respondeu de uma forma que não percebi. Nada foi apagado.", 502); const hoje = new Date().toISOString().slice(0, 10)
   // O endereço que a Meta devolve para ver o anúncio traz o acesso lá dentro: nunca o guardamos.
-  const ads: Novo[] = (j.data ?? []).map((a: any) => { const fim = a.ad_delivery_stop_time?.slice(0, 10), ativo = !fim || fim >= hoje; return { id: String(a.id), rede: "meta", anunciante_id: String(a.page_id ?? ""), anunciante: a.page_name ?? "", texto: a.ad_creative_bodies?.[0], titulo: a.ad_creative_link_titles?.[0], legenda: a.ad_creative_link_captions?.[0], plataformas: a.publisher_platforms ?? [], paises: p.pais ? [p.pais] : [], inicio: a.ad_delivery_start_time, fim: ativo ? null : fim, ativo, alcance: a.eu_total_reach, formato: p.formato, origem: "oficial" } })
+  const ads: Novo[] = (j.data ?? []).map((a: any) => { const fim = a.ad_delivery_stop_time?.slice(0, 10), ativo = !fim || fim >= hoje; return { id: String(a.id), rede: "meta", anunciante_id: String(a.page_id ?? ""), anunciante: a.page_name ?? "", texto: a.ad_creative_bodies?.[0], titulo: a.ad_creative_link_titles?.[0], legenda: a.ad_creative_link_captions?.[0], plataformas: a.publisher_platforms ?? [], paises: p.pais ? [p.pais] : [], inicio: a.ad_delivery_start_time, fim: ativo ? null : fim, ativo, alcance: a.eu_total_reach, formato: p.formato, origem: "oficial", medidas: { ...(a.impressions?.lower_bound ? { impressoes: entre(a.impressions) } : {}), ...(a.spend?.lower_bound ? { gasto: `${entre(a.spend)} ${a.currency ?? ""}`.trim() } : {}) } } })
   return { ads, total: null, seguinte: (j.paging?.next ? j.paging.cursors?.after : null) as string | null }
 }
 let tk: { t: string; ate: number; de: string } | null = null
 export async function tokenTikTok() {
   const k = await segredo("tiktok_key"), s = await segredo("tiktok_secret"); if (!k || !s) throw new Aviso("Falta ligar a conta do TikTok. Está em Ligações.", 412)
   if (tk && tk.ate > Date.now() && tk.de === k + s) return tk.t
-  const r = await fetch("https://open.tiktokapis.com/v2/oauth/token/", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_key: k, client_secret: s, grant_type: "client_credentials" }), signal: AbortSignal.timeout(20_000) }).catch(() => null), j: any = await r?.json().catch(() => null)
-  if (!j?.access_token) throw new Aviso("O TikTok recusou as chaves. Confirme se o pedido de acesso já foi aprovado.", 502)
+  const r = await irTikTok("https://open.tiktokapis.com/v2/oauth/token/", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_key: k, client_secret: s, grant_type: "client_credentials" }), signal: AbortSignal.timeout(20_000) }).catch(() => null), j: any = await r?.json().catch(() => null)
+  if (!j?.access_token) throw new Aviso("O TikTok não respondeu agora.", 502, "O TikTok recusou as chaves. Confirme se o pedido de acesso já foi aprovado.")
   tk = { t: j.access_token, ate: Date.now() + ((j.expires_in ?? 7200) - 120) * 1000, de: k + s }; return tk.t
 }
 const ymd = (d: Date) => d.toISOString().slice(0, 10).replace(/-/g, ""), dmy = (s?: string) => (s && /^\d{8}$/.test(s) ? `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6)}` : null)
@@ -47,13 +53,19 @@ export async function tiktokOficial(p: Pedido) {
   if (p.pais && !TIKTOK_OFICIAL.includes(p.pais)) return { ads: [], total: 0, seguinte: null }
   const dia = (n: number) => ymd(new Date(Date.now() - n * 86400_000)), pedida = p.desde ? p.desde.replace(/-/g, "") : "", { min, max, curto, maxCurto } = datasTikTok(pedida, dia)
   const f = { min, max, curto, maxCurto, pais: p.pais || undefined, estado: p.estado === "todos" ? undefined : p.estado === "parados" ? "INACTIVE" as const : "ACTIVE" as const, tipo: p.formato === "video" ? "VIDEO" as const : p.formato === "imagem" ? "IMAGES" as const : undefined, termo: p.q ? p.q.replace(/"/g, "").slice(0, 50) : undefined, seguinte: p.seguinte || undefined }
-  let r = await perguntarTikTok(await tokenTikTok(), f)
-  if (r.falha?.codigo === "access_token_invalid") { tk = null; r = await perguntarTikTok(await tokenTikTok(), f) }
-  if (r.falha) { console.warn("tiktok", r.falha.codigo, r.falha.http, r.falha.registo); throw new Aviso(explicar(r.falha), 502) }
-  // O TikTok dá dez de cada vez: juntam-se até três páginas, se houver tempo.
-  const inicio = Date.now(); for (let i = 0; i < 2 && !p.seguinte && !r.simples && r.data?.has_more && r.data.search_id && Date.now() - inicio < 12_000; i++) { const m = await perguntarTikTok(await tokenTikTok(), { ...f, seguinte: r.data.search_id }); if (!m.data) break; r = { data: { ...m.data, ads: [...(r.data.ads ?? []), ...(m.data.ads ?? [])] }, simples: false } }
+  let r = await perguntarTikTok(await tokenTikTok(), f, irTikTok)
+  if (r.falha?.codigo === "access_token_invalid") { tk = null; r = await perguntarTikTok(await tokenTikTok(), f, irTikTok) }
+  if (r.falha) { console.warn("tiktok", r.falha.codigo, r.falha.http, r.falha.registo); throw new Aviso(r.falha.http === 429 || /rate_limit|quota/.test(r.falha.codigo) ? "O TikTok pediu uma pausa." : "O TikTok não respondeu agora.", r.falha.http === 429 ? 429 : 502, explicar(r.falha)) }
+  // O TikTok dá dez de cada vez. Se uma página falhar ou faltar tempo, fica o que chegou, marcado como parcial, com o sítio onde continuar.
+  if (!Array.isArray(r.data?.ads) && r.data?.has_more === undefined && Object.keys(r.data ?? {}).length) throw new Aviso("O TikTok respondeu de uma forma que não percebi. Nada foi apagado.", 502)
+  const comeco = Date.now(), quer = p.paginas ?? 5; let feitas = 1, parcial = r.simples ? "O TikTok só aceitou um pedido mais simples." : "", segue: string | null = !r.simples && r.data?.has_more ? r.data.search_id ?? null : null; const todos: any[] = [...(r.data?.ads ?? [])]
+  while (segue && feitas < quer) {
+    if (Date.now() - comeco > (p.prazo ?? 18_000)) { parcial = "Faltou tempo para as páginas seguintes."; break }
+    const m = await perguntarTikTok(await tokenTikTok(), { ...f, seguinte: segue }, irTikTok); if (!m.data) { parcial = `A página ${feitas + 1} do TikTok falhou.`; break }
+    todos.push(...(m.data.ads ?? [])); feitas++; segue = m.data.has_more ? m.data.search_id ?? segue : null; if (!m.data.ads?.length) break
+  }
   const n = (x: any) => { const m = /([\d.]+)\s*([KM]?)/i.exec(String(x ?? "")); return m ? Math.round(Number(m[1]) * ({ K: 1e3, M: 1e6 } as any)[m[2].toUpperCase()] || Number(m[1])) : null }
-  let ads: Novo[] = (r.data?.ads ?? []).filter((x: any) => x?.ad?.id).map((x: any) => { const a = x.ad, d = x.advertiser ?? {}, v = a.videos?.[0]?.url, ativo = String(a.status).toLowerCase() === "active"; return { id: String(a.id), rede: "tiktok", anunciante_id: String(d.business_id ?? d.buisness_id ?? ""), anunciante: d.business_name ?? "", plataformas: ["tiktok"], paises: p.pais ? [p.pais] : [], inicio: dmy(a.first_shown_date), fim: ativo ? null : dmy(a.last_shown_date), ativo, alcance: n(a.reach?.unique_users_seen), formato: v ? "video" : a.image_urls?.length ? "imagem" : "texto", media: v ? [{ tipo: "video", url: v }] : (a.image_urls ?? []).map((url: string) => ({ tipo: "imagem", url })), origem: "oficial" } })
+  let ads: Novo[] = todos.filter((x: any) => x?.ad?.id).map((x: any) => { const a = x.ad, d = x.advertiser ?? {}, v = a.videos?.[0]?.url, ativo = String(a.status).toLowerCase() === "active"; return { id: String(a.id), rede: "tiktok", anunciante_id: String(d.business_id ?? d.buisness_id ?? ""), anunciante: d.business_name ?? "", plataformas: ["tiktok"], paises: p.pais ? [p.pais] : [], inicio: dmy(a.first_shown_date), fim: ativo ? null : dmy(a.last_shown_date), ativo, alcance: n(a.reach?.unique_users_seen), formato: v ? "video" : a.image_urls?.length ? "imagem" : "texto", media: v ? [{ tipo: "video", url: v }] : (a.image_urls ?? []).map((url: string) => ({ tipo: "imagem", url })), origem: "oficial", ...(/[-–]/.test(String(a.reach?.unique_users_seen ?? "")) ? { medidas: { alcanceFaixa: String(a.reach.unique_users_seen).slice(0, 30) } } : {}) } })
   if (r.simples) ads = ads.filter((a) => (!f.estado || a.ativo === (f.estado === "ACTIVE")) && (!f.tipo || a.formato === (f.tipo === "VIDEO" ? "video" : "imagem")))
-  return { ads, total: null, seguinte: !r.simples && r.data?.has_more ? (r.data.search_id as string) : null }
+  return { ads, total: null, seguinte: segue, parcial, recebidos: todos.length }
 }

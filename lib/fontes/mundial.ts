@@ -3,6 +3,7 @@ import { segredo } from "../cofre"
 import { ler, q } from "../db"
 import { quem } from "../quem"
 import { Aviso } from "../aviso"
+import { insistir } from "./rede"
 import { TIKTOK } from "../regioes"
 import type { Detalhes, Media, Novo } from "../ads"
 
@@ -11,19 +12,21 @@ const URLB = "https://www.searchapi.io/api/v1/search"
 export const FONTE = "mundial"
 /** Conta antes de gastar, numa só ida à base: dois pedidos ao mesmo tempo não passam o limite. */
 export async function gastou(fonte: string) {
-  const c = quem.getStore(), max = await ler<number>("limite_diario", 30), meu = c?.papel === "membro" ? await ler<number>("limite_membro", 10) : max
+  const c = quem.getStore(), max = await ler<number>("limite_diario", 30), meu = c?.papel === "membro" ? c.limites?.pagas ?? (await ler<number>("limite_membro", 10)) : max
   const r = await q("insert into gastos (fonte, conta, n) select $1, $2, 1 where (select coalesce(sum(n), 0) from gastos where dia = current_date and fonte = $1) < $3::int and $4::int > 0 on conflict (dia, fonte, conta) do update set n = gastos.n + 1 where gastos.n < $4::int returning n", [fonte, c?.id ?? "", max, meu])
   if (!r.length) throw new Aviso("Chegou ao limite de pesquisas pagas de hoje. O dono pode mudá-lo em Ligações.", 429)
 }
+const irMundial = insistir("mundial", { tempo: 40_000, prazo: 50_000 })
 async function pedir(p: Record<string, string>) {
   const chave = await segredo("mundial"); if (!chave) throw new Aviso("Falta a chave da fonte mundial. Junte-a em Ligações.", 412)
   await gastou(FONTE)
-  const r = await fetch(`${URLB}?${new URLSearchParams(p)}`, { headers: { Authorization: `Bearer ${chave}` }, signal: AbortSignal.timeout(45_000), cache: "no-store" }).catch(() => null)
+  const r = await irMundial(`${URLB}?${new URLSearchParams(p)}`, { headers: { Authorization: `Bearer ${chave}` }, signal: AbortSignal.timeout(45_000), cache: "no-store" }).catch(() => null)
   if (!r) throw new Aviso("A fonte mundial não respondeu a tempo. Tente outra vez.", 504)
   if (r.status === 401 || r.status === 403) throw new Aviso("A fonte mundial recusou a chave. Confirme-a em Ligações.", 502)
   if (r.status === 429) throw new Aviso("Acabaram as pesquisas do seu plano na fonte mundial, ou foram muitas seguidas.", 429)
   const j: any = await r.json().catch(() => null)
   if (!r.ok && !/any results|no results/i.test(j?.error ?? "")) throw new Aviso("A fonte mundial devolveu um erro. Tente outra vez daqui a pouco.", 502)
+  if (r.ok && !j) throw new Aviso("A fonte mundial respondeu de uma forma que não percebi. Nada foi apagado.", 502)
   return j ?? {}
 }
 const data = (x: any) => { if (!x) return null; const d = typeof x === "number" || /^\d{9,13}$/.test(x) ? new Date(Number(x) * (Number(x) < 1e11 ? 1000 : 1)) : new Date(x); return Number.isNaN(+d) ? null : d.toISOString().slice(0, 10) }
@@ -40,14 +43,14 @@ export function lerMeta(a: any, i: number, pais: string, dono?: { id: string; to
   const fim = a.is_active ? null : data(a.end_date)
   return { id: String(a.ad_archive_id ?? ""), rede: "meta", anunciante_id: String(a.page_id ?? s.page_id ?? ""), anunciante: a.page_name ?? s.page_name ?? "", perfil: s.page_profile_uri, texto: vazio(txt(s.body)) || txt(c.body), titulo: vazio(txt(s.title)) || txt(c.title), cta: s.cta_text ?? c.cta_text, link: s.link_url || c.link_url, legenda: s.caption || c.caption,
     plataformas: (a.publisher_platform ?? []).map((x: string) => x.toLowerCase()), paises: [...(pais && pais !== "ALL" ? [pais] : []), ...(Array.isArray(a.targeted_or_reached_countries) ? a.targeted_or_reached_countries : [])], inicio: data(a.start_date), fim, ativo: !!a.is_active, versoes: a.collation_count ?? 1, posicao: i + 1, colecao: a.collation_id ? String(a.collation_id) : "",
-    formato: media.some((m) => m.tipo === "video") ? "video" : cs.length > 1 ? "carrossel" : media.length ? "imagem" : "", media, links: [...cs.map((x) => x.link_url), ...(s.extra_links ?? [])].filter(Boolean), origem: "mundial", total: dono && String(a.page_id) === dono.id ? dono.total : null }
+    formato: media.some((m) => m.tipo === "video") ? "video" : cs.length > 1 ? "carrossel" : media.length ? "imagem" : "", media, links: [...cs.map((x) => x.link_url), ...(s.extra_links ?? [])].filter(Boolean), origem: "mundial", medidas: { ...(a.impressions_with_index?.impressions_text ? { impressoes: String(a.impressions_with_index.impressions_text).slice(0, 40) } : {}), ...(typeof a.spend === "string" && a.spend ? { gasto: [a.spend, a.currency].filter(Boolean).join(" ").slice(0, 40) } : {}) }, total: dono && String(a.page_id) === dono.id ? dono.total : null }
 }
 export function lerTikTok(a: any, i: number, pais: string): Novo {
   const fim = data(a.last_shown_datetime), ativo = !!fim && Date.now() - Date.parse(fim) < 3 * 86400_000
   const media: Media[] = a.video_link ? [{ tipo: "video", url: a.video_link, capa: a.cover_image }] : (a.image_urls ?? []).map((url: string) => ({ tipo: "imagem", url }))
-  return { id: String(a.id ?? ""), rede: "tiktok", anunciante_id: String(a.advertiser_id ?? ""), anunciante: a.advertiser ?? "", titulo: a.title ?? "", plataformas: ["tiktok"], paises: pais ? [pais] : [], inicio: data(a.first_shown_datetime), fim: ativo ? null : fim, ativo, alcance: a.estimated_audience_min ?? null, posicao: i + 1, formato: a.format === "video" || a.video_link ? "video" : "imagem", media, origem: "mundial" }
+  return { id: String(a.id ?? ""), rede: "tiktok", anunciante_id: String(a.advertiser_id ?? ""), anunciante: a.advertiser ?? "", titulo: a.title ?? "", plataformas: ["tiktok"], paises: pais ? [pais] : [], inicio: data(a.first_shown_datetime), fim: ativo ? null : fim, ativo, alcance: a.estimated_audience_min ?? null, posicao: i + 1, formato: a.format === "video" || a.video_link ? "video" : "imagem", media, origem: "mundial", ...(a.estimated_audience_min != null && a.estimated_audience_max != null ? { medidas: { alcanceFaixa: `${a.estimated_audience_min}-${a.estimated_audience_max}` } } : {}) }
 }
-export interface Pedido { q?: string; pais?: string; pagina_id?: string; plataforma?: string; estado?: string; formato?: string; desde?: string; ordem?: "novos" | "forca"; seguinte?: string }
+export interface Pedido { q?: string; pais?: string; pagina_id?: string; plataforma?: string; estado?: string; formato?: string; desde?: string; ordem?: "novos" | "forca"; seguinte?: string; paginas?: number; prazo?: number }
 export async function metaMundial(p: Pedido) {
   const s: Record<string, string> = { engine: "meta_ad_library", country: p.pais || "ALL", active_status: p.estado === "parados" ? "inactive" : p.estado === "todos" ? "all" : "active", sort_by: p.ordem === "novos" ? "most_recent" : "impressions_high_to_low" }
   if (p.q) s.q = p.q; if (p.pagina_id) s.page_id = p.pagina_id; if (p.plataforma) s.platforms = p.plataforma; if (p.formato === "video" || p.formato === "imagem") s.media_type = p.formato === "video" ? "video" : "image"
@@ -72,7 +75,7 @@ export async function topTikTok(p: Pedido) {
 const nm = (x: any) => (x != null && x !== "" && Number.isFinite(Number(x)) ? Number(x) : null)
 export function lerTopo(a: any, i: number, pais: string): Novo {
   const url = Object.values(a.video_links ?? {}).find((x) => typeof x === "string") ?? a.video_link
-  return { id: String(a.id ?? ""), rede: "tiktok", anunciante_id: a.brand_name ? `n:${a.brand_name}`.slice(0, 60) : "", anunciante: a.brand_name || "Marca não indicada", titulo: a.title ?? "", plataformas: ["tiktok"], paises: pais ? [pais] : [], ativo: true, posicao: i + 1, formato: "video", media: url ? [{ tipo: "video", url: String(url), capa: a.thumbnail }] : a.thumbnail ? [{ tipo: "imagem", url: a.thumbnail }] : [], origem: "centro", top: { ctr: nm(a.ctr_percentile), gostos: nm(a.likes), orcamento: String(a.budget ?? "").slice(0, 20), objetivo: String(a.objective ?? "").slice(0, 60), setor: String(a.industry ?? "").slice(0, 80) } }
+  return { id: String(a.id ?? ""), rede: "tiktok", anunciante_id: a.brand_name ? `n:${a.brand_name}`.slice(0, 60) : "", anunciante: a.brand_name || "Marca não indicada", titulo: a.title ?? "", plataformas: ["tiktok"], paises: pais ? [pais] : [], ativo: true, posicao: i + 1, formato: "video", media: url ? [{ tipo: "video", url: String(url), capa: a.thumbnail }] : a.thumbnail ? [{ tipo: "imagem", url: a.thumbnail }] : [], origem: "centro", top: { ctr: nm(a.ctr_percentile), gostos: nm(a.likes), comentarios: nm(a.comments), partilhas: nm(a.shares), orcamento: String(a.budget ?? "").slice(0, 20), objetivo: String(a.objective ?? "").slice(0, 60), setor: String(a.industry ?? "").slice(0, 80) } }
 }
 
 /** Alcance, idades e países de um anúncio. A rede só os publica para o que foi mostrado na Europa e no Reino Unido. */

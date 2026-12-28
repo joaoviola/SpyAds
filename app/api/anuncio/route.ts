@@ -2,6 +2,7 @@ import { after } from "next/server"
 import { travar } from "@/lib/sessao"
 import { z } from "zod"
 import { umAd } from "@/lib/ads"
+import { exigir, usar } from "@/lib/usar"
 import { rota } from "@/lib/api"
 import { Aviso } from "@/lib/aviso"
 import { CATEGORIAS, dominioDe, ligacao } from "@/lib/classificar"
@@ -14,6 +15,7 @@ import { miniaturas } from "@/lib/imagem"
 import { PADRAO, nomePais } from "@/lib/regioes"
 export const maxDuration = 60
 export const POST = rota(z.object({ id: z.string().regex(/^(meta|tiktok):\d{5,25}$/), acao: z.enum(["guardar", "largar", "categoria", "apagar", "pagina", "regioes", "alcance", "esconder", "mostrar"]), pasta: z.string().max(40).nullish(), nota: z.string().max(2000).default(""), valor: z.string().max(80).default("") }), async (d, _req, eu) => {
+  if (["pagina", "regioes", "alcance"].includes(d.acao)) { exigir(eu, "pesquisar"); await usar(eu, "pesquisas") }
   const a = await umAd(d.id, eu.id); if (!a) throw new Aviso("Este anúncio já não está na biblioteca.", 404)
   if (d.acao === "guardar") { if (d.pasta && !(await q("select 1 from pastas where id = $1 and conta = $2", [d.pasta, eu.id])).length) throw new Aviso("Essa pasta não existe."); await q("insert into guardados (conta, ad, pasta, nota) values ($4, $1, $2, $3) on conflict (conta, ad) do update set pasta = excluded.pasta, nota = excluded.nota", [d.id, d.pasta || null, d.nota, eu.id]) }
   if (d.acao === "largar") await q("delete from guardados where ad = $1 and conta = $2", [d.id, eu.id])

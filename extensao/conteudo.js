@@ -9,12 +9,12 @@
   async function acao(b, texto, m) { const t = b.textContent; b.disabled = true; b.textContent = texto; const r = await fala(m); b.textContent = r.erro ? 'Falhou' : r.texto || 'Feito'; if (r.erro) b.title = r.erro; aviso(r.erro || ''); setTimeout(() => { b.disabled = false; b.textContent = t }, 2200); return r }
   const DIA = (n) => (n === 1 ? '1 dia' : `${n} dias`)
   function pintar(c, a) {
-    const p = dePagina(a); a.total = p.certo ?? p.vistos; const f = F.forca(a), n = F.nivel(f), d = F.diasDe(a), marca = [a.id, f, a.total, p.certo, a.links.length, a.media.length].join()
-    c.classList.toggle('farejo-vencedor', n === 'vencedor'); c.classList.toggle('farejo-promissor', n === 'promissor'); c.classList.toggle('farejo-fora', (filtro.nivel === 'vencedor' && n !== 'vencedor') || (filtro.nivel === 'promissor' && n === 'teste') || (a.inicio && d < filtro.dias))
+    const p = dePagina(a); a.total = p.certo ?? p.vistos; const f = F.classe(a), n = F.nivel(f), d = F.diasDe(a), marca = [a.id, f, a.total, p.certo, a.links.length, a.media.length].join()
+    for (const k of ['sem', 'teste', 'observacao', 'promissor', 'validado', 'vencedor', 'altamente']) c.classList.toggle(`farejo-${k}`, n === k); c.classList.toggle('farejo-fora', f < (+filtro.nivel || 0) || (a.inicio && d < filtro.dias))
     if (c.querySelector(':scope > [data-farejo]') && (feitos.get(c) === marca || c.querySelector('.f-ls'))) return
     c.querySelector(':scope > [data-farejo]')?.remove(); feitos.set(c, marca)
     const b = el('div', 'farejo-barra'); b.dataset.farejo = ''
-    const s = el('b', 'f-n', `${n === 'vencedor' ? '🔥 Vencedor' : n === 'promissor' ? '📈 Promissor' : 'Em teste'}`); s.title = 'Pelos dias no ar, versões, anúncios da página e redes. É uma estimativa.'; b.append(s)
+    const s = el('b', 'f-n', `${f >= 5 ? '🔥 ' : ''}${F.nome(f)}`); s.title = 'Só pelos dias no ar. Tempo no ar não prova lucro.'; b.append(s)
     b.append(el('p', '', a.top ? `${a.top.ctr != null ? `Nos ${Math.max(1, Math.round(a.top.ctr * 100))}% com mais cliques` : 'Escolhido pelo TikTok'}${a.top.gostos != null ? ` · ${a.top.gostos.toLocaleString('pt-PT')} gostos` : ''} · ${a.anunciante}` : `${a.ativo ? (d ? `${DIA(d)} no ar` : 'Começou hoje') : `Parado. Correu ${DIA(d)}`} · ${a.versoes === 1 ? '1 versão' : `${a.versoes} versões`} · ${p.certo != null ? `${p.certo.toLocaleString('pt-PT')} anúncios desta página` : `${p.vistos} desta página neste ecrã`}`))
     const bs = el('div', 'f-bs'); b.append(bs); bs.append(el('button', 'f-p', 'Abrir na minha conta', (x) => acao(x, 'A abrir…', { faz: 'abrir', ad: limpo(a) })), el('button', '', 'Guardar', (x) => acao(x, 'A guardar…', { faz: 'guardar', guardar: true, ads: [limpo(a)] })))
     if (a.media.length) bs.append(el('button', '', `Descarregar${a.media.length > 1 ? ` (${a.media.length})` : ''}`, (x) => acao(x, 'A descarregar…', { faz: 'descarregar', nome: a.anunciante, id: a.id, media: a.media })))
@@ -28,13 +28,13 @@
     if (!pn?.isConnected) {
       pn = el('section', 'farejo-painel'); pn.dataset.farejo = ''; pn.setAttribute('aria-label', 'Farejo'); const h = el('header', '', ''); h.append(el('span', '', conta.marca), el('button', '', fechado ? 'Abrir' : 'Fechar', (x) => { fechado = !fechado; corpo.hidden = fechado; corpo.style.display = fechado ? 'none' : ''; x.textContent = fechado ? 'Abrir' : 'Fechar' })); corpo = el('div', 'f-c'); if (fechado) corpo.style.display = 'none'; pn.append(h, corpo)
       const sel = (r, o, f) => { const l = el('label', '', r), s = el('select'); for (const [v, t] of o) { const k = el('option', '', t); k.value = v; s.append(k) } s.addEventListener('change', () => { f(s.value); correr() }); l.append(s); return l }
-      recado = el('p'); recado.setAttribute('role', 'status'); corpo.append(el('p', 'f-r'), sel('Realçar', [['', 'Todos'], ['promissor', 'Promissores e vencedores'], ['vencedor', 'Só vencedores 🔥']], (v) => { filtro.nivel = v }), sel('No ar há', [['0', 'Qualquer tempo'], ['7', '7 dias ou mais'], ['30', '30 dias ou mais'], ['60', '60 dias ou mais'], ['90', '90 dias ou mais']], (v) => { filtro.dias = +v }), el('ol', 'f-t'))
+      recado = el('p'); recado.setAttribute('role', 'status'); corpo.append(el('p', 'f-r'), sel('Realçar', [['', 'Todos'], ['3', 'Promissor ou melhor'], ['4', 'Validado ou melhor'], ['5', 'Só vencedores 🔥']], (v) => { filtro.nivel = v }), sel('No ar há', [['0', 'Qualquer tempo'], ['7', '7 dias ou mais'], ['30', '30 dias ou mais'], ['60', '60 dias ou mais'], ['90', '90 dias ou mais']], (v) => { filtro.dias = +v }), el('ol', 'f-t'))
       const bs = el('div', 'f-bs'); bs.append(el('button', 'f-p', 'Mandar os que vejo', (x) => acao(x, 'A mandar…', { faz: 'guardar', ads: visiveis().map(limpo) })), el('button', '', 'Tabela', () => { const u = URL.createObjectURL(new Blob([F.csv(visiveis())], { type: 'text/csv' })), a = el('a'); a.href = u; a.download = 'anuncios.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000) })); corpo.append(bs, recado); document.body.append(pn)
     }
-    const l = [...ads.values()], v = l.filter((a) => F.nivel(F.forca(a)) === 'vencedor').length, r = `${l.length} anúncios lidos, ${v} ${v === 1 ? 'vencedor' : 'vencedores'}. Desça a página para ler mais.`, x = pn.querySelector('.f-r'); if (x.textContent !== r) x.textContent = r
+    const l = [...ads.values()], v = l.filter((a) => F.classe(a) >= 5).length, r = `${l.length} anúncios lidos, ${v} ${v === 1 ? 'vencedor' : 'vencedores'}. Desça a página para ler mais.`, x = pn.querySelector('.f-r'); if (x.textContent !== r) x.textContent = r
     const m = new Map(); for (const a of l) if (a.anunciante) m.set(a.anunciante, Math.max(m.get(a.anunciante) || 0, a.total || 0)); const t = [...m].sort((p, q) => q[1] - p[1]).slice(0, 5).map(([n, k]) => `${n}: ${k}`), o = pn.querySelector('.f-t'); if (o.dataset.t !== t.join('|')) { o.dataset.t = t.join('|'); o.replaceChildren(...t.map((y) => el('li', '', y))) }
   }
-  const visiveis = () => [...ads.values()].filter((a) => { const n = F.nivel(F.forca(a)); return !((filtro.nivel === 'vencedor' && n !== 'vencedor') || (filtro.nivel === 'promissor' && n === 'teste') || (a.inicio && F.diasDe(a) < filtro.dias)) }), mandados = new Set()
+  const visiveis = () => [...ads.values()].filter((a) => { return !(F.classe(a) < (+filtro.nivel || 0) || (a.inicio && F.diasDe(a) < filtro.dias)) }), mandados = new Set()
   let onde = '', extra = new Map()
   function correr() {
     cola = 0; if (onde !== location.href) { onde = location.href; ads.clear(); extra = centro ? extra : tiktok ? new Map() : F.escondidos(document) }
@@ -51,7 +51,7 @@
   const marcar = () => { if (!cola && conta) cola = setTimeout(correr, 500) }
   /** Sem conta não há nada: nem marcas, nem contas, nem botões. Só o convite para entrar. */
   function porta(t) {
-    pn?.remove(); document.querySelectorAll('[data-farejo]').forEach((x) => x.remove()); document.querySelectorAll('.farejo-vencedor,.farejo-promissor,.farejo-fora').forEach((x) => x.classList.remove('farejo-vencedor', 'farejo-promissor', 'farejo-fora'))
+    pn?.remove(); document.querySelectorAll('[data-farejo]').forEach((x) => x.remove()); document.querySelectorAll('.farejo-sem,.farejo-teste,.farejo-observacao,.farejo-promissor,.farejo-validado,.farejo-vencedor,.farejo-altamente,.farejo-fora').forEach((x) => x.classList.remove('farejo-vencedor', 'farejo-promissor', 'farejo-fora'))
     pn = el('section', 'farejo-painel'); pn.dataset.farejo = ''; const h = el('header'); h.append(el('span', '', 'Farejo')); const c = el('div', 'f-c'), cod = el('p', 'f-cod'); recado = el('p'); recado.setAttribute('role', 'status'); c.append(el('p', '', t || 'Entre com a sua conta para ver os vencedores, seguir as ligações e modelar páginas.'), el('button', 'f-p', 'Entrar com a minha conta', async (b) => { b.disabled = true; const r = await fala({ faz: 'entrar' }); b.disabled = false; if (r.erro) return aviso(r.erro); cod.textContent = r.codigo; aviso('Confirme este número na página que abriu.') }), cod, recado); pn.append(h, c); document.body.append(pn)
   }
   async function comecar() { const r = await fala({ faz: 'conta' }); if (!r.nome) { conta = null; return porta(r.erro) } if (conta) return; conta = r; pn?.remove(); pn = null; onde = ''; const x = await chrome.storage.local.get(['totais', 'auto']); totais = x.totais || {}; conf = x; correr() }

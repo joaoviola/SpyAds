@@ -1,0 +1,16 @@
+import { Topo, Vazio } from "@/components/pagina"
+import { Badge } from "@/components/ui/badge"
+import { q } from "@/lib/db"
+import { nomePais } from "@/lib/regioes"
+import { minha } from "@/lib/sessao"
+export const metadata = { title: "Diagnóstico" }
+const E: Record<string, string> = { PENDING: "À espera", RUNNING: "A correr", COMPLETED: "Completa", PARTIAL: "Parcial", FAILED: "Falhou" }
+/** O que aconteceu em cada ida às redes: o que se pediu, o que chegou e o que ficou. */
+export default async function P() {
+  await minha(true); const [l, s] = await Promise.all([q("select * from recolhas order by em desc limit 60"), q("select plataforma, count(*)::int as n, count(*) filter (where estado = 'COMPLETED')::int as bem, count(*) filter (where estado = 'PARTIAL')::int as meio, count(*) filter (where estado = 'FAILED')::int as mal, coalesce(sum(novos), 0)::int as novos from recolhas where em > now() - interval '24 hours' group by 1 order by 1")])
+  return <><Topo t="Diagnóstico">Cada ida às redes fica aqui durante 14 dias. Parcial quer dizer que chegou uma parte e o resto continua depois; nada do que já se tinha se perde.</Topo>
+    {s.length ? <div className="mb-6 grid gap-3 sm:grid-cols-2">{s.map((x) => <section key={x.plataforma} className="rounded-2xl border bg-card p-5"><h2 className="text-lg font-bold">{x.plataforma === "tiktok" ? "TikTok" : "Facebook e Instagram"}, últimas 24 horas</h2><p className="mt-1">{x.n} recolhas: {x.bem} completas, {x.meio} parciais, {x.mal} falhadas. {x.novos} anúncios novos.</p></section>)}</div> : null}
+    {l.length ? <ul className="grid gap-3">{l.map((x) => { const p = x.parametros ?? {}, r = x.fim ? (new Date(x.fim).getTime() - new Date(x.em).getTime()) / 1000 : null; return <li key={x.id} className="rounded-xl border bg-card p-4"><div className="flex flex-wrap items-center gap-2"><Badge variant={x.estado === "FAILED" ? "fogo" : x.estado === "COMPLETED" ? "promissor" : "outline"}>{E[x.estado]}</Badge><b>{x.fonte}</b><span>{x.pais ? nomePais(x.pais) : "todos os países"}</span>{p.q ? <span>“{String(p.q).replace(/"/g, "")}”</span> : null}<span className="ml-auto text-[15px] text-muted-foreground">{new Date(x.em).toLocaleString("pt-PT", { timeZone: "Africa/Luanda", dateStyle: "short", timeStyle: "medium" })}{r != null ? `, ${r.toLocaleString("pt-PT", { maximumFractionDigits: 1 })} s` : ""}</span></div>
+      <dl className="mt-3 grid grid-cols-3 gap-x-4 gap-y-2 text-[15px] sm:grid-cols-5 lg:grid-cols-10">{([["Pedidos", x.pedidas], ["Páginas", x.paginas], ["Recebidos", x.recebidos], ["Processados", x.processados], ["Repetidos", x.duplicados], ["Rejeitados", x.rejeitados], ["Guardados", x.guardados], ["Novos", x.novos], ["Mostrados", x.mostrados ?? "—"], ["Repetições", x.tentativas]] as [string, unknown][]).map(([k, v]) => <div key={k}><dt className="text-muted-foreground">{k}</dt><dd className="font-bold tabular-nums">{String(v)}</dd></div>)}</dl>
+      {x.erros?.length ? <p className="mt-3 text-[15px] break-words">{x.http ? `HTTP ${x.http}. ` : ""}{x.erros.join(" · ")}</p> : null}<p className="mt-2 text-[14px] text-muted-foreground">Código {x.id}</p></li> })}</ul> : <Vazio t="Ainda não houve recolhas">Abra Explorar e pesquise alguma coisa.</Vazio>}</>
+}

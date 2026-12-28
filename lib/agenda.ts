@@ -30,6 +30,8 @@ export async function tendencias(max: number) {
 const TT: [string, string[]][] = [["PT", ["frete grátis", "curso", "promoção", "encomende"]], ["ES", ["envío gratis", "curso", "oferta", "descuento"]], ["IT", ["spedizione gratuita", "corso", "offerta", "sconto"]], ["FR", ["livraison gratuite", "formation", "promo", "offre"]], ["GB", ["free shipping", "course", "shop now", "discount"]], ["DE", ["kostenloser versand", "online kurs", "rabatt", "angebot"]], ["NL", ["gratis verzending", "cursus", "korting", "bestel nu"]], ["PL", ["darmowa dostawa", "kurs online", "promocja", "rabat"]],
   // Sem país: a API não deixa pedir o Brasil, a LATAM nem os Estados Unidos, mas devolve alguns quando a palavra é de lá.
   ["", ["frete grátis para todo o brasil", "parcele em até 12x", "cupom de desconto", "pague com pix"]], ["", ["envíos a todo méxico", "envíos a todo colombia", "pago contraentrega", "compra en línea"]], ["", ["free us shipping", "made in usa", "order today", "save 50%"]]]
+/** A roda do pulso: todas as palavras de todos os países, misturadas, mais as que levam às casas de pagamento. */
+const VOLTAS: [string, string][] = Array.from({ length: 4 }, (_, i) => TT.map(([p, t]) => [p, t[i]] as [string, string])).flat().concat([["", "acesso imediato"], ["", "ebook"], ["", "método"], ["PT", "curso online"], ["", "pagamento na entrega"], ["", "baixe o aplicativo"], ["", "mentoria"], ["", "supplement"], ["", "take the quiz"], ["", "instant access"], ["", "faça o quiz"], ["ES", "pago contra reembolso"], ["GB", "free trial"], ["", "envío gratis"], ["", "50% off"], ["", "ai tool"]])
 /** O mesmo para o TikTok: um país e uma palavra de cada vez, na língua de lá. É grátis. */
 export async function rondaTikTok(max: number) {
   if (!(await ligadas()).tiktok) return { feitas: 0, ids: [] as string[], erro: "" }
@@ -43,6 +45,18 @@ export async function reabastecer() {
   const r = await q("insert into tentativas values ('reabastecer', 1, now() + interval '2 hours') on conflict (chave) do update set n = 1, ate = excluded.ate where tentativas.ate < now() returning n"); if (!r.length) return
   const k = await rondaTikTok(TT.length); await fichas(k.ids, 200, 90_000); await miniaturas(k.ids, 80)
 }
+/** Uma volta pequena, no máximo de quatro em quatro minutos: páginas seguintes das pesquisas que ficaram a meio, uma pesquisa nova, fichas, funis e capas. É assim que a biblioteca cresce sem ninguém esperar. */
+export async function pulso() {
+  const r = await q("insert into tentativas values ('pulso', 1, now() + interval '4 minutes') on conflict (chave) do update set n = 1, ate = excluded.ate where tentativas.ate < now() returning n"); if (!r.length) return false
+  const L = await ligadas(); if (L.tiktok) {
+    const n = await ler<number>("roda_pulso", 0), vez = VOLTAS[n % VOLTAS.length]; await gravar("roda_pulso", n + 1)
+    // Cada palavra continua de onde tinha ficado; quando acaba, passa seis horas a descansar.
+    const x = await uma("tiktok", { q: vez[1], pais: vez[0], estado: "ativos", paginas: 3, prazo: 15_000 }, true).catch(() => null); await fichas(x?.ids.slice(-40) ?? null, 40, 20_000).catch(() => 0)
+  }
+  await fichas(null, 24, 10_000).catch(() => 0); await mapear(12).catch(() => 0); await miniaturas((await q("select id from ads where thumb is null and not tentou and ativo order by criado desc limit 24")).map((x) => x.id), 24).catch(() => 0); await arrumar(); return true
+}
+/** A base grátis tem pouco espaço. As capas dos menos vistos saem primeiro: refazem-se quando alguém os abre. Os registos ficam. */
+export async function arrumar() { const n = (await q("select pg_database_size(current_database())::bigint as n"))[0].n; if (Number(n) > 380 * 1024 * 1024) await q("update ads set thumb = null, tentou = true where id in (select a.id from ads a where a.thumb is not null and not exists (select 1 from guardados g where g.ad = a.id) order by a.ativo, a.visto limit 1500)") }
 const MUNDO = ["US", "BR", "MX", "AR", "CO", "CA", "AE", "ZA", "AU", "SA", "ID", "PH", "JP", "KR", "TR", "TH", "MY", "SG", "VN", "PK"]
 /** O TikTok fora da Europa, pela fonte paga. Uma pesquisa traz os 20 melhores de um país. */
 export async function rondaMundo(max: number) {
@@ -52,7 +66,7 @@ export async function rondaMundo(max: number) {
   await gravar("roda_mundo", n + feitas); return { feitas, ids }
 }
 export async function verVigias(max: number, conta = "") {
-  const vs = await q("select v.* from vigias v join contas c on c.id = v.conta where c.ativa and ($2 = '' or v.conta = $2) order by visto asc nulls first limit $1", [max, conta]); let novos = 0; const ids: string[] = []
+  const vs = await q("select v.* from vigias v join contas c on c.id = v.conta where c.ativa and c.eliminada is null and 'alertas' = any(case when c.papel = 'dono' then array['alertas'] else c.permissoes end) and ($2 = '' or v.conta = $2) order by visto asc nulls first limit $1", [max, conta]); let novos = 0; const ids: string[] = []
   for (const v of vs) {
     try {
       const pais = v.pais === "ALL" ? "" : v.pais, r = await uma(v.rede, v.tipo === "anunciante" && v.rede === "meta" ? { pagina_id: v.valor, pais, ordem: "novos" } : { q: v.tipo === "dominio" ? `"${v.valor}"` : v.valor, pais, ordem: "novos" })
@@ -68,7 +82,7 @@ export async function diaria() {
   for (let i = 0; i < 5; i++) if (!(await fichas(null, 48, 20_000).catch(() => ({ feitas: 0 }))).feitas) break
   await miniaturas([...new Set([...(t.ids ?? []), ...v.ids])], 90)
   await medir(400); await mapear(24).catch(() => 0)
-  await q("delete from sessoes where expira < now()"); await q("delete from convites where expira < now()"); await q("delete from pedidos where expira < now()"); await q("delete from tentativas where ate < now()"); await q("delete from partilhas where expira < now()"); await q("delete from pesquisas where em < now() - interval '2 days'"); await q("delete from inspecoes where em < now() - interval '30 days'"); await q("delete from gastos where dia < current_date - 90")
+  await q("delete from sessoes where expira < now()"); await q("delete from convites where expira < now()"); await q("delete from pedidos where expira < now()"); await q("delete from tentativas where ate < now()"); await q("delete from partilhas where expira < now()"); await q("delete from pesquisas where em < now() - interval '2 days'"); await q("delete from inspecoes where em < now() - interval '30 days'"); await q("delete from recolhas where em < now() - interval '14 days'"); await q("delete from atividade where em < now() - interval '1 year'"); await q("delete from contas where papel = 'membro' and eliminada < now() - interval '30 days'"); await q("delete from gastos where dia < current_date - 90")
   // Um anúncio que ninguém guardou e não se vê há 120 dias sai, para a base gratuita não encher.
   await q("delete from ads where visto < now() - interval '120 days' and not exists (select 1 from guardados g where g.ad = ads.id) and not exists (select 1 from novidades n where n.ad = ads.id) and not exists (select 1 from partilhas p where p.ad = ads.id)")
   await guardian.sweep()
